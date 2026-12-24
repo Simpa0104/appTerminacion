@@ -1,12 +1,12 @@
 // src/screens/LoteDetalles.tsx
 import React, { useState } from "react";
-import { Text, View } from "react-native";
+import { Platform, Text, View } from "react-native";
 import { Button, Menu } from "react-native-paper";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import useStyles from "../styles/useStyles";
 import Layout from "../components/layout";
 import { EmptyState, EstadoPill, pesos, TALLAS } from "../components/ui";
-import PDFShiftService from "../services/pdfShiftService";
+import { compartirFactura, imprimirFactura } from "../services/pdfShiftService";
 
 export default function LoteDetalles() {
   const styles = useStyles();
@@ -29,7 +29,7 @@ export default function LoteDetalles() {
     setIsGenerating(true);
     setMenuVisible(false);
     try {
-      await PDFShiftService.generateAndSharePDF(lote);
+      await compartirFactura(lote);
     } catch (error) {
       console.error("Error generando PDF:", error);
       alert("Error al generar el PDF");
@@ -42,7 +42,7 @@ export default function LoteDetalles() {
     setIsGenerating(true);
     setMenuVisible(false);
     try {
-      await PDFShiftService.printPDF(lote);
+      await imprimirFactura(lote);
     } catch (error) {
       console.error("Error generando PDF:", error);
       alert("Error al generar el PDF");
@@ -154,14 +154,14 @@ export default function LoteDetalles() {
                   style={{ borderRadius: 12 }}
                   loading={isGenerating}
                   disabled={isGenerating}
-                  onPress={() => setMenuVisible(true)}
+                  onPress={() => (Platform.OS === "web" ? handleGenerateOnly() : setMenuVisible(true))}
                 >
                   Generar factura
                 </Button>
               }
             >
-              <Menu.Item onPress={handleGeneratePDF} title="Generar y compartir" leadingIcon="share-variant" />
-              <Menu.Item onPress={handleGenerateOnly} title="Solo generar" leadingIcon="file-pdf-box" />
+              <Menu.Item onPress={handleGeneratePDF} title="Compartir PDF" leadingIcon="share-variant" />
+              <Menu.Item onPress={handleGenerateOnly} title="Imprimir o guardar" leadingIcon="printer" />
             </Menu>
           </View>
 

@@ -1,19 +1,20 @@
 // src/screens/dashBoard.tsx
 import React, { useState, useEffect } from "react";
-import { Text, View } from "react-native";
-import { Button } from "react-native-paper";
+import { Linking, Text, View } from "react-native";
+import { Button, Dialog, Portal } from "react-native-paper";
 import { collection, onSnapshot, doc, updateDoc, deleteDoc } from "firebase/firestore";
 import { db } from "../firebase/firebaseConfig";
 import RegistroLotes from "./registroLotes";
 import RegistroPrendas from "./registroPrendas";
 import Clientes from "./clientes";
+import { colors } from "../styles/theme";
 import useStyles from "../styles/useStyles";
 import { ConfirmarEliminar, EmptyState, ERROR_CARGA, Field, FormDialog, SearchBar, Stats, TallasInput } from "../components/ui";
 import LotesList from "../components/lotesList";
 import Layout from "../components/layout";
 import { useNavigation } from "@react-navigation/native";
 import { Lote } from "../types/lote";
-import WhatsAppService from "../services/whatsappService";
+import { crearAvisoCompletado } from "../services/whatsappService";
 
 export default function Dashboard() {
   const styles = useStyles();
@@ -25,6 +26,7 @@ export default function Dashboard() {
   const [loteEditando, setLoteEditando] = useState<Lote | null>(null);
   const [dialogoEliminar, setDialogoEliminar] = useState(false);
   const [loteAEliminar, setLoteAEliminar] = useState<Lote | null>(null);
+  const [aviso, setAviso] = useState<{ lote: Lote; enlace: string | null } | null>(null);
   const navigation = useNavigation();
 
   useEffect(() => {
@@ -46,20 +48,34 @@ export default function Dashboard() {
     return () => unsubscribe();
   }, []);
 
-  // En dashBoard.tsx
   const actualizarEstado = async (id: string, nuevoEstado: string) => {
+    const loteActual = lotes.find((l) => l.id === id);
     try {
-      const loteActual = lotes.find((l) => l.id === id);
-
       await updateDoc(doc(db, "lotes", id), { estado: nuevoEstado });
-      setLotes((prev) => prev.map((l) => (l.id === id ? { ...l, estado: nuevoEstado } : l)));
-
-      if (nuevoEstado === "Completado" && loteActual) {
-        console.log("Enviando notificación de WhatsApp...");
-        await WhatsAppService.notifyLoteCompletado(loteActual);
-      }
     } catch (err) {
-      // console.error("Error actualizando estado:", err);
+      console.error("Error actualizando estado:", err);
+      alert("No se pudo cambiar el estado del lote.");
+      return;
+    }
+
+    if (nuevoEstado === "Completado" && loteActual) {
+      try {
+        setAviso({ lote: loteActual, enlace: await crearAvisoCompletado(loteActual) });
+      } catch (err) {
+        console.error("Error preparando el aviso:", err);
+      }
+    }
+  };
+
+  const enviarAviso = async () => {
+    const enlace = aviso?.enlace;
+    setAviso(null);
+    if (!enlace) return;
+    try {
+      await Linking.openURL(enlace);
+    } catch (err) {
+      console.error("Error abriendo WhatsApp:", err);
+      alert("No se pudo abrir WhatsApp.");
     }
   };
 
@@ -216,6 +232,27 @@ export default function Dashboard() {
         onCancel={() => setDialogoEliminar(false)}
         onConfirm={eliminarLote}
       />
+
+      <Portal>
+        <Dialog
+          visible={!!aviso}
+          onDismiss={() => setAviso(null)}
+          style={{ width: "90%", maxWidth: 440, alignSelf: "center", backgroundColor: colors.card }}
+        >
+          <Dialog.Title>Lote completado</Dialog.Title>
+          <Dialog.Content>
+            <Text style={styles.body}>
+              {aviso?.enlace
+                ? `¿Quieres avisarle a ${aviso.lote.cliente} por WhatsApp? Podrás revisar el mensaje antes de enviarlo.`
+                : `${aviso?.lote.cliente || "El cliente"} no tiene un celular registrado para avisarle por WhatsApp.`}
+            </Text>
+          </Dialog.Content>
+          <Dialog.Actions>
+            <Button onPress={() => setAviso(null)}>{aviso?.enlace ? "Ahora no" : "Entendido"}</Button>
+            {aviso?.enlace ? <Button onPress={enviarAviso}>Abrir WhatsApp</Button> : null}
+          </Dialog.Actions>
+        </Dialog>
+      </Portal>
     </Layout>
   );
 }

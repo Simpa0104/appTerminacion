@@ -1,14 +1,14 @@
 rules_version = '2';
 
 // Copia estas reglas en Firebase > Firestore > Reglas.
-// Antes, reemplaza cada texto PEGA_AQUI... por el UID que aparece en
+// Cada texto de la lista es el UID de una cuenta autorizada. Aparece en
 // Firebase > Authentication > Usuarios.
 service cloud.firestore {
   match /databases/{database}/documents {
     function autorizado() {
       return request.auth != null && request.auth.uid in [
-        'PEGA_AQUI_EL_UID_DE_STEVEN',
-        'PEGA_AQUI_EL_UID_DE_MARY'
+        'X8Q0rmxPlPO2qKyvdCzM18Bx1JD2',
+        'NHDm9ezN1zeP2XBxZYzh1IHdbyF3'
       ];
     }
 
