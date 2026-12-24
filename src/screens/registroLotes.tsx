@@ -1,24 +1,14 @@
 // src/screens/
 import React, { useState, useEffect } from "react";
-import {
-  View,
-  Text,
-  TextInput,
-  ScrollView,
-  KeyboardAvoidingView,
-  Platform,
-  TouchableOpacity,
-  Modal,
-  FlatList,
-} from "react-native";
-import { Button, Snackbar } from "react-native-paper";
+import { Text, View } from "react-native";
+import { Button, Portal, Snackbar } from "react-native-paper";
 import { Formik } from "formik";
 import * as Yup from "yup";
 import { collection, addDoc } from "firebase/firestore";
 import { db } from "../firebase/firebaseConfig";
-import styles from "../styles/registroLotes.styles.responsive";
+import useStyles from "../styles/useStyles";
+import { DateField, EmptyState, Field, hoy, pesos, SelectField, TallasInput } from "../components/ui";
 import useFetchCollection from "../hooks/useFetchCollection";
-import DateTimePicker from "@react-native-community/datetimepicker";
 
 const validationSchema = Yup.object().shape({
   fechaEntrada: Yup.string().required("Requerido"),
@@ -30,96 +20,21 @@ const validationSchema = Yup.object().shape({
   referenciaPrenda: Yup.string().required("Requerido"),
 });
 
-const CustomDropdown = ({
-  label,
-  data,
-  value,
-  onSelect,
-  placeholder = "Seleccionar...",
-  disabled = false,
-  error
-}: any) => {
-  const [visible, setVisible] = useState(false);
-
-  return (
-    <View style={{ marginBottom: 12 }}>
-      <Text style={styles.label}>{label}</Text>
-      <TouchableOpacity
-        style={[styles.dropdownButton, disabled && styles.dropdownDisabled]}
-        onPress={() => !disabled && setVisible(true)}
-        disabled={disabled}
-      >
-        <Text style={[styles.dropdownButtonText, !value && { color: "#999" }]}>
-          {value || placeholder}
-        </Text>
-        <Text>⇩</Text>
-      </TouchableOpacity>
-
-      {error && <Text style={styles.errorText}>{error}</Text>}
-
-      <Modal
-        visible={visible}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setVisible(false)}
-      >
-        <TouchableOpacity
-          style={styles.modalOverlay}
-          activeOpacity={1}
-          onPress={() => setVisible(false)}
-        >
-          <View style={styles.modalContent}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>{label}</Text>
-              <TouchableOpacity onPress={() => setVisible(false)}>
-                <Text>⇩</Text>
-              </TouchableOpacity>
-            </View>
-
-            <FlatList
-              data={data}
-              keyExtractor={(item, index) => `${item}-${index}`}
-              renderItem={({ item }) => (
-                <TouchableOpacity
-                  style={styles.modalItem}
-                  onPress={() => {
-                    onSelect(item);
-                    setVisible(false);
-                  }}
-                >
-                  <Text style={styles.modalItemText}>{item}</Text>
-                </TouchableOpacity>
-              )}
-            />
-          </View>
-        </TouchableOpacity>
-      </Modal>
-    </View>
-  );
-};
-
 interface RegistroLotesProps {
   onSuccess?: () => void;
 }
 
 export default function RegistroLotes({ onSuccess }: RegistroLotesProps) {
+  const styles = useStyles();
   const [visible, setVisible] = useState(false);
   const [mensaje, setMensaje] = useState("");
-  const [fechaEntrada, setFechaEntrada] = useState(new Date());
-  const [fechaSalida, setFechaSalida] = useState(new Date());
-  const [mostrarPickerEntrada, setMostrarPickerEntrada] = useState(false);
-  const [mostrarPickerSalida, setMostrarPickerSalida] = useState(false);
   const [prendaSeleccionada, setPrendaSeleccionada] = useState<any>(null);
 
   const { data: prendas, loading: loadingPrendas } = useFetchCollection("prendas");
   const { data: clientes, loading: loadingClientes } = useFetchCollection("clientes");
 
   if (loadingPrendas || loadingClientes) {
-    return (
-      <View style={styles.container}>
-        <Text>Cargando datos...</Text>
-      </View>
-    );
+    return <EmptyState loading text="Cargando datos..." />;
   }
 
   const opcionesClientes = [
@@ -137,177 +52,140 @@ export default function RegistroLotes({ onSuccess }: RegistroLotesProps) {
   };
 
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1 }}>
-      <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
-        <Formik
-          initialValues={{
-            fechaEntrada: fechaEntrada.toISOString().split("T")[0],
-            fechaSalida: fechaSalida.toISOString().split("T")[0],
-            cliente: "",
-            colores: "",
-            tipoPrenda: "",
-            referenciaLote: "",
-            referenciaPrenda: "",
-            insumos: "",
-            xs: "",
-            s: "",
-            m: "",
-            l: "",
-            xl: "",
-            cantidadesPorColor: [] as Array<{
-              nombreColor: string;
-              xs: string;
-              s: string;
-              m: string;
-              l: string;
-              xl: string;
-            }>,
-            totalPrendas: 0,
-            totalLote: 0,
-          }}
-          validationSchema={validationSchema}
-          onSubmit={async (values, { resetForm }) => {
-            try {
-              await addDoc(collection(db, "lotes"), {
-                ...values,
-                estado: "Recibido",
-              });
-              setMensaje("Lote guardado correctamente");
-              setPrendaSeleccionada(null);
-              resetForm();
+    <>
+      <Formik
+        initialValues={{
+          fechaEntrada: hoy(),
+          fechaSalida: hoy(),
+          cliente: "",
+          colores: "",
+          tipoPrenda: "",
+          referenciaLote: "",
+          referenciaPrenda: "",
+          insumos: "",
+          xs: "",
+          s: "",
+          m: "",
+          l: "",
+          xl: "",
+          cantidadesPorColor: [] as Array<{
+            nombreColor: string;
+            xs: string;
+            s: string;
+            m: string;
+            l: string;
+            xl: string;
+          }>,
+          totalPrendas: 0,
+          totalLote: 0,
+        }}
+        validationSchema={validationSchema}
+        onSubmit={async (values, { resetForm }) => {
+          try {
+            await addDoc(collection(db, "lotes"), {
+              ...values,
+              estado: "Recibido",
+            });
+            setMensaje("Lote guardado correctamente");
+            setPrendaSeleccionada(null);
+            resetForm();
 
-              setTimeout(() => {
-                if (onSuccess) {
-                  onSuccess();
-                }
-              }, 1500);
-            } catch (error) {
-              console.error("Error guardando el lote:", error);
-              setMensaje("Error al guardar el lote");
-            } finally {
-              setVisible(true);
-            }
-          }}
-        >
-          {({ handleChange, handleBlur, handleSubmit, setFieldValue, values, errors, touched }) => {
-            useEffect(() => {
-              const numColores = Number(values.colores) || 0;
-              const coloresActuales = values.cantidadesPorColor.length;
-
-              if (numColores !== coloresActuales) {
-                const nuevosColores = Array.from({ length: numColores }, (_, i) => {
-                  if (i < coloresActuales) {
-                    return values.cantidadesPorColor[i];
-                  }
-                  return {
-                    nombreColor: `Color ${i + 1}`,
-                    xs: "",
-                    s: "",
-                    m: "",
-                    l: "",
-                    xl: "",
-                  };
-                });
-                setFieldValue("cantidadesPorColor", nuevosColores);
+            setTimeout(() => {
+              if (onSuccess) {
+                onSuccess();
               }
-            }, [values.colores]);
+            }, 1500);
+          } catch (error) {
+            console.error("Error guardando el lote:", error);
+            setMensaje("Error al guardar el lote");
+          } finally {
+            setVisible(true);
+          }
+        }}
+      >
+        {({ handleChange, handleBlur, handleSubmit, setFieldValue, values, errors, touched }) => {
+          useEffect(() => {
+            const numColores = Number(values.colores) || 0;
+            const coloresActuales = values.cantidadesPorColor.length;
 
-            useEffect(() => {
-              const parseNum = (val: any) => (isNaN(val) || val === "" ? 0 : Number(val));
-
-              let totalPrendas = 0;
-
-              values.cantidadesPorColor.forEach((color) => {
-                totalPrendas +=
-                  parseNum(color.xs) +
-                  parseNum(color.s) +
-                  parseNum(color.m) +
-                  parseNum(color.l) +
-                  parseNum(color.xl);
+            if (numColores !== coloresActuales) {
+              const nuevosColores = Array.from({ length: numColores }, (_, i) => {
+                if (i < coloresActuales) {
+                  return values.cantidadesPorColor[i];
+                }
+                return {
+                  nombreColor: `Color ${i + 1}`,
+                  xs: "",
+                  s: "",
+                  m: "",
+                  l: "",
+                  xl: "",
+                };
               });
+              setFieldValue("cantidadesPorColor", nuevosColores);
+            }
+          }, [values.colores]);
 
-              const precioUnitario = prendaSeleccionada ? parseNum(prendaSeleccionada.precioTotal) : 0;
-              const totalLote = totalPrendas * precioUnitario;
+          useEffect(() => {
+            const parseNum = (val: any) => (isNaN(val) || val === "" ? 0 : Number(val));
 
-              setFieldValue("totalPrendas", totalPrendas);
-              setFieldValue("totalLote", totalLote);
-            }, [values.cantidadesPorColor, prendaSeleccionada]);
+            let totalPrendas = 0;
 
-            return (
-              <View>
-                <Text style={styles.label}>Fecha de entrada</Text>
-                <TouchableOpacity
-                  style={styles.dateButton}
-                  onPress={() => setMostrarPickerEntrada(true)}
-                >
-                  <Text>{values.fechaEntrada}</Text>
-                  <Text>⬗</Text>
-                </TouchableOpacity>
-                {mostrarPickerEntrada && (
-                  <DateTimePicker
-                    value={fechaEntrada}
-                    mode="date"
-                    display="default"
-                    onChange={(event, selectedDate) => {
-                      setMostrarPickerEntrada(false);
-                      if (selectedDate) {
-                        setFechaEntrada(selectedDate);
-                        setFieldValue("fechaEntrada", selectedDate.toISOString().split("T")[0]);
-                      }
-                    }}
-                  />
-                )}
+            values.cantidadesPorColor.forEach((color) => {
+              totalPrendas +=
+                parseNum(color.xs) +
+                parseNum(color.s) +
+                parseNum(color.m) +
+                parseNum(color.l) +
+                parseNum(color.xl);
+            });
 
-                <Text style={styles.label}>Fecha de salida</Text>
-                <TouchableOpacity
-                  style={styles.dateButton}
-                  onPress={() => setMostrarPickerSalida(true)}
-                >
-                  <Text>{values.fechaSalida}</Text>
-                  <Text>⬗</Text>
-                </TouchableOpacity>
-                {mostrarPickerSalida && (
-                  <DateTimePicker
-                    value={fechaSalida}
-                    mode="date"
-                    display="default"
-                    onChange={(event, selectedDate) => {
-                      setMostrarPickerSalida(false);
-                      if (selectedDate) {
-                        setFechaSalida(selectedDate);
-                        setFieldValue("fechaSalida", selectedDate.toISOString().split("T")[0]);
-                      }
-                    }}
-                  />
-                )}
+            const precioUnitario = prendaSeleccionada ? parseNum(prendaSeleccionada.precioTotal) : 0;
+            const totalLote = totalPrendas * precioUnitario;
 
-                <CustomDropdown
+            setFieldValue("totalPrendas", totalPrendas);
+            setFieldValue("totalLote", totalLote);
+          }, [values.cantidadesPorColor, prendaSeleccionada]);
+
+          return (
+            <View style={{ gap: 20 }}>
+              <View style={styles.fields}>
+                <DateField
+                  half
+                  label="Fecha de entrada"
+                  value={values.fechaEntrada}
+                  onChange={(fecha) => setFieldValue("fechaEntrada", fecha)}
+                />
+                <DateField
+                  half
+                  label="Fecha de salida"
+                  value={values.fechaSalida}
+                  onChange={(fecha) => setFieldValue("fechaSalida", fecha)}
+                />
+                <SelectField
+                  half
                   label="Cliente"
                   data={opcionesClientes}
                   value={values.cliente}
-                  onSelect={(item: string) => setFieldValue("cliente", item)}
+                  onSelect={(item) => setFieldValue("cliente", item)}
                   placeholder="Seleccione un cliente"
                   error={touched.cliente && errors.cliente}
                 />
-
-                <Text style={styles.label}>Cantidad de colores en el lote</Text>
-                <TextInput
-                  style={styles.input}
-                  keyboardType="numeric"
-                  placeholder="Ej: 3"
-                  value={values.colores}
-                  onChangeText={handleChange("colores")}
-                  onBlur={handleBlur("colores")}
+                <Field
+                  half
+                  label="Referencia del lote"
+                  placeholder="Ej: LOTE-001"
+                  value={values.referenciaLote}
+                  onChangeText={handleChange("referenciaLote")}
+                  onBlur={handleBlur("referenciaLote")}
+                  error={touched.referenciaLote && errors.referenciaLote}
                 />
-                {touched.colores && errors.colores && (
-                  <Text style={styles.errorText}>{errors.colores}</Text>
-                )}
-
-                <CustomDropdown
+                <SelectField
+                  half
                   label="Tipo de prenda"
                   data={opcionesTiposPrenda}
                   value={values.tipoPrenda}
-                  onSelect={(item: string) => {
+                  onSelect={(item) => {
                     setFieldValue("tipoPrenda", item);
                     setFieldValue("referenciaPrenda", "");
                     setPrendaSeleccionada(null);
@@ -315,12 +193,12 @@ export default function RegistroLotes({ onSuccess }: RegistroLotesProps) {
                   placeholder="Seleccione tipo de prenda"
                   error={touched.tipoPrenda && errors.tipoPrenda}
                 />
-
-                <CustomDropdown
-                  label="Referencia prenda"
+                <SelectField
+                  half
+                  label="Referencia de la prenda"
                   data={obtenerReferenciasPorTipo(values.tipoPrenda)}
                   value={values.referenciaPrenda}
-                  onSelect={(item: string) => {
+                  onSelect={(item) => {
                     setFieldValue("referenciaPrenda", item);
                     const prenda = prendas.find((p) => p.referencia === item);
                     if (prenda) {
@@ -334,138 +212,83 @@ export default function RegistroLotes({ onSuccess }: RegistroLotesProps) {
                   disabled={!values.tipoPrenda}
                   error={touched.referenciaPrenda && errors.referenciaPrenda}
                 />
+              </View>
 
-                {prendaSeleccionada && (
-                  <View style={styles.prendaInfo}>
-                    <Text style={styles.prendaInfoTitle}>Prenda seleccionada:</Text>
-                    <Text style={styles.prendaInfoText}>Tipo: {prendaSeleccionada.tipoPrenda}</Text>
-                    <Text style={styles.prendaInfoText}>Marca: {prendaSeleccionada.marca}</Text>
-                    <Text style={styles.prendaInfoText}>
-                      Precio unitario: ${prendaSeleccionada.precioTotal?.toLocaleString("es-CO")}
+              {prendaSeleccionada && (
+                <View style={styles.summary}>
+                  <Text style={styles.strong}>
+                    {prendaSeleccionada.tipoPrenda} · {prendaSeleccionada.marca}
+                  </Text>
+                  <Text style={styles.muted}>Precio unitario: {pesos(prendaSeleccionada.precioTotal)}</Text>
+                </View>
+              )}
+
+              <View style={styles.fields}>
+                <Field
+                  label="Cantidad de colores en el lote"
+                  keyboardType="numeric"
+                  placeholder="Ej: 3"
+                  value={values.colores}
+                  onChangeText={handleChange("colores")}
+                  onBlur={handleBlur("colores")}
+                  error={touched.colores && errors.colores}
+                />
+              </View>
+
+              {values.cantidadesPorColor.map((color, colorIndex) => {
+                const totalColor =
+                  Number(color.xs || 0) +
+                  Number(color.s || 0) +
+                  Number(color.m || 0) +
+                  Number(color.l || 0) +
+                  Number(color.xl || 0);
+                const cambiar = (campo: string, texto: string) =>
+                  setFieldValue(
+                    "cantidadesPorColor",
+                    values.cantidadesPorColor.map((c, i) => (i === colorIndex ? { ...c, [campo]: texto } : c))
+                  );
+
+                return (
+                  <View key={colorIndex} style={[styles.card, { gap: 14 }]}>
+                    <Field
+                      label={`Nombre del color ${colorIndex + 1}`}
+                      placeholder="Ej: Azul, Rojo, Verde..."
+                      value={color.nombreColor}
+                      onChangeText={(texto) => cambiar("nombreColor", texto)}
+                    />
+                    <TallasInput valores={color} onChange={cambiar} />
+                    <Text style={styles.muted}>
+                      Total {color.nombreColor}: {totalColor} prendas
                     </Text>
                   </View>
-                )}
+                );
+              })}
 
-                <Text style={styles.label}>Referencia del lote</Text>
-                <TextInput
-                  style={styles.input}
-                  placeholder="Ej: LOTE-001"
-                  value={values.referenciaLote}
-                  onChangeText={handleChange("referenciaLote")}
-                  onBlur={handleBlur("referenciaLote")}
-                />
-                {touched.referenciaLote && errors.referenciaLote && (
-                  <Text style={styles.errorText}>{errors.referenciaLote}</Text>
-                )}
+              <Field
+                label="Insumos (opcional)"
+                placeholder="Botones, hilos, etiquetas..."
+                value={values.insumos}
+                onChangeText={handleChange("insumos")}
+                multiline
+              />
 
-                <Text style={styles.label}>Insumos (opcional)</Text>
-                <TextInput
-                  style={styles.input}
-                  placeholder="Botones, hilos, etiquetas..."
-                  value={values.insumos}
-                  onChangeText={handleChange("insumos")}
-                  multiline
-                />
-
-                {values.cantidadesPorColor.length > 0 && (
-                  <>
-                    <Text style={styles.sectionTitle}>Cantidades por color y talla</Text>
-                    {values.cantidadesPorColor.map((color, colorIndex) => {
-                      const totalColor =
-                        Number(color.xs || 0) +
-                        Number(color.s || 0) +
-                        Number(color.m || 0) +
-                        Number(color.l || 0) +
-                        Number(color.xl || 0);
-
-                      return (
-                        <View
-                          key={colorIndex}
-                          style={{
-                            backgroundColor: "#F9FAFB",
-                            padding: 15,
-                            borderRadius: 12,
-                            marginBottom: 16,
-                            borderWidth: 1,
-                            borderColor: "#E5E7EB",
-                          }}
-                        >
-                          <Text style={styles.label}>Nombre del color {colorIndex + 1}</Text>
-                          <TextInput
-                            style={styles.input}
-                            placeholder={`Ej: Azul, Rojo, Verde...`}
-                            value={color.nombreColor}
-                            onChangeText={(text) => {
-                              const nuevosColores = [...values.cantidadesPorColor];
-                              nuevosColores[colorIndex].nombreColor = text;
-                              setFieldValue("cantidadesPorColor", nuevosColores);
-                            }}
-                          />
-
-                          <View style={{ marginTop: 10 }}>
-                            <Text style={{ fontSize: 14, fontWeight: "600", color: "#666", marginBottom: 8 }}>
-                              Cantidades por talla:
-                            </Text>
-                            {["xs", "s", "m", "l", "xl"].map((talla) => (
-                              <View key={talla} style={{ marginBottom: 8 }}>
-                                <Text style={[styles.label, { marginTop: 4 }]}>
-                                  {talla.toUpperCase()}
-                                </Text>
-                                <TextInput
-                                  style={styles.input}
-                                  keyboardType="numeric"
-                                  placeholder="0"
-                                  value={color[talla as keyof typeof color] as string}
-                                  onChangeText={(text) => {
-                                    const nuevosColores = [...values.cantidadesPorColor];
-                                    nuevosColores[colorIndex][talla as keyof typeof color] = text as any;
-                                    setFieldValue("cantidadesPorColor", nuevosColores);
-                                  }}
-                                />
-                              </View>
-                            ))}
-                          </View>
-
-                          <View
-                            style={{
-                              backgroundColor: "#EEF2FF",
-                              padding: 10,
-                              borderRadius: 8,
-                              marginTop: 10,
-                            }}
-                          >
-                            <Text style={{ fontSize: 14, fontWeight: "600", color: "#4F46E5" }}>
-                              Total {color.nombreColor}: {totalColor} prendas
-                            </Text>
-                          </View>
-                        </View>
-                      );
-                    })}
-                  </>
-                )}
-
-                <View style={styles.resumenContainer}>
-                  <Text style={styles.resumenTitle}>Resumen del lote</Text>
-                  <Text style={styles.resumenText}>
-                    Total de prendas: {values.totalPrendas}
-                  </Text>
-                  <Text style={styles.resumenTotal}>
-                    Total del lote: ${values.totalLote.toLocaleString("es-CO")}
-                  </Text>
+              <View style={[styles.summary, styles.rowBetween]}>
+                <View>
+                  <Text style={styles.strong}>Total del lote</Text>
+                  <Text style={styles.muted}>{values.totalPrendas} prendas</Text>
                 </View>
-
-                <Button
-                  mode="contained"
-                  style={styles.submitButton}
-                  onPress={handleSubmit as any}
-                >
-                  Guardar Lote
-                </Button>
+                <Text style={styles.moneyBig}>{pesos(values.totalLote)}</Text>
               </View>
-            );
-          }}
-        </Formik>
 
+              <Button mode="contained" style={styles.submit} onPress={handleSubmit as any}>
+                Guardar lote
+              </Button>
+            </View>
+          );
+        }}
+      </Formik>
+
+      <Portal>
         <Snackbar
           visible={visible}
           onDismiss={() => setVisible(false)}
@@ -474,7 +297,7 @@ export default function RegistroLotes({ onSuccess }: RegistroLotesProps) {
         >
           {mensaje}
         </Snackbar>
-      </ScrollView>
-    </KeyboardAvoidingView>
+      </Portal>
+    </>
   );
 }
