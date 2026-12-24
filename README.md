@@ -13,7 +13,7 @@ npm run web
 
 1. En Firebase, abre **Authentication** y activa el método **Correo electrónico/contraseña**.
 2. En **Usuarios**, crea una cuenta para cada persona. La app no permite registrarse.
-3. Copia el **UID** de cada usuario en `firestore.rules`, en lugar de los textos `PEGA_AQUI...`.
+3. Agrega el **UID** de cada usuario a la lista de `firestore.rules`.
 4. Pega el contenido de `firestore.rules` en **Firestore > Reglas** y publica.
 
 Para agregar a alguien después, repite los pasos 2 a 4.
