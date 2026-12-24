@@ -4,7 +4,7 @@ import { Text, View } from "react-native";
 import { collection, onSnapshot, doc, deleteDoc, updateDoc } from "firebase/firestore";
 import { db } from "../firebase/firebaseConfig";
 import useStyles from "../styles/useStyles";
-import { ConfirmarEliminar, EmptyState, pesos, SearchBar, Stats } from "../components/ui";
+import { ConfirmarEliminar, EmptyState, ERROR_CARGA, pesos, SearchBar, Stats } from "../components/ui";
 import LotesList from "../components/lotesList";
 import Layout from "../components/layout";
 import { useNavigation } from "@react-navigation/native";
@@ -14,6 +14,7 @@ export default function HistorialLotes() {
     const styles = useStyles();
     const [lotes, setLotes] = useState<Lote[]>([]);
     const [loading, setLoading] = useState(true);
+    const [errorCarga, setErrorCarga] = useState("");
     const [search, setSearch] = useState("");
     const [dialogoEliminar, setDialogoEliminar] = useState(false);
     const [loteAEliminar, setLoteAEliminar] = useState<Lote | null>(null);
@@ -31,6 +32,10 @@ export default function HistorialLotes() {
                 return dateB.getTime() - dateA.getTime();
             });
             setLotes(lotesCompletados);
+            setLoading(false);
+        }, (err) => {
+            console.error("Error cargando lotes:", err);
+            setErrorCarga(ERROR_CARGA);
             setLoading(false);
         });
         return () => unsubscribe();
@@ -93,6 +98,8 @@ export default function HistorialLotes() {
             <Text style={styles.sectionTitle}>Lotes completados</Text>
             {loading ? (
                 <EmptyState loading text="Cargando historial..." />
+            ) : errorCarga ? (
+              <EmptyState text={errorCarga} />
             ) : lotesFiltrados.length === 0 ? (
                 <EmptyState
                     text={

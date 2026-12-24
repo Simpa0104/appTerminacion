@@ -2,6 +2,9 @@ import React from "react";
 import { Image, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { IconButton } from "react-native-paper";
+import { signOut } from "firebase/auth";
+import { auth } from "../firebase/auth";
+import { colors } from "../styles/theme";
 import useStyles from "../styles/useStyles";
 
 type Props = {
@@ -27,6 +30,9 @@ export default function Layout({ title, subtitle, onBack, right, children }: Pro
           {subtitle ? <Text style={styles.headerSubtitle} numberOfLines={1}>{subtitle}</Text> : null}
         </View>
         {right}
+        {onBack ? null : (
+          <IconButton icon="logout" accessibilityLabel="Cerrar sesión" iconColor={colors.textMuted} onPress={() => signOut(auth)} style={{ margin: 0 }} />
+        )}
       </View>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         {children}

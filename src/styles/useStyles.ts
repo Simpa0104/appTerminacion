@@ -225,6 +225,11 @@ const crearEstilos = (device: Device) => {
     },
     option: { minHeight: 48, justifyContent: "center", paddingHorizontal: 20, borderTopWidth: 1, borderTopColor: colors.border },
 
+    // Inicio de sesión
+    login: { flexGrow: 1, justifyContent: "center", alignItems: "center", padding: 16 },
+    loginCard: { width: "100%", maxWidth: 420, gap: 16 },
+    loginLogo: { width: 112, height: 112, borderRadius: 24, alignSelf: "center" },
+
     // Detalle del lote
     columns: { flexDirection: desktop ? "row" : "column", alignItems: desktop ? "flex-start" : "stretch", gap: 16 },
     columnMain: { ...(desktop && { flex: 3 }), minWidth: 0, gap: 16 },

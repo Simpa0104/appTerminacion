@@ -12,6 +12,7 @@ import {
   ConfirmarEliminar,
   DataList,
   EmptyState,
+  ERROR_CARGA,
   Field,
   FormDialog,
   pesos,
@@ -32,7 +33,7 @@ export default function HistorialPrendas() {
   const [prendaAEliminar, setPrendaAEliminar] = useState<any>(null);
   const [precioTotalEdicion, setPrecioTotalEdicion] = useState(0);
 
-  const { data: prendas, loading } = useFetchCollection("prendas");
+  const { data: prendas, loading, error } = useFetchCollection("prendas");
 
   // Filtrar prendas
   const term = search.trim().toLowerCase();
@@ -217,6 +218,8 @@ export default function HistorialPrendas() {
       <Text style={styles.sectionTitle}>Prendas registradas</Text>
       {loading ? (
         <EmptyState loading text="Cargando prendas..." />
+      ) : error ? (
+        <EmptyState text={ERROR_CARGA} />
       ) : prendasFiltradas.length === 0 ? (
         <EmptyState text={search ? "No se encontraron prendas" : "No hay prendas registradas"}>
           {!search && (
