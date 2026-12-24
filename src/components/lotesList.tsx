@@ -1,0 +1,60 @@
+import React from "react";
+import { Text, View } from "react-native";
+import { Button } from "react-native-paper";
+import { Lote } from "../types/lote";
+import useStyles from "../styles/useStyles";
+import { Acciones, DataList, EstadoMenu, pesos } from "./ui";
+
+type Props = {
+  lotes: Lote[];
+  onVer: (lote: Lote) => void;
+  onEditar?: (lote: Lote) => void;
+  onEliminar: (lote: Lote) => void;
+  onEstado: (id: string, estado: string) => void;
+};
+
+export default function LotesList({ lotes, onVer, onEditar, onEliminar, onEstado }: Props) {
+  const styles = useStyles();
+  const estado = (l: Lote) => <EstadoMenu estado={l.estado} onChange={(e) => onEstado(l.id, e)} />;
+
+  return (
+    <DataList
+      items={lotes}
+      columns={[
+        { title: "Ref. lote", flex: 1.2, render: (l) => <Text style={styles.strong}>{l.referenciaLote || "Sin ref."}</Text> },
+        { title: "Cliente", flex: 1.7, render: (l) => l.cliente || "Sin cliente" },
+        { title: "Salida", flex: 1.1, render: (l) => l.fechaSalida || "Sin fecha" },
+        { title: "Prenda", flex: 1, render: (l) => l.tipoPrenda || "Sin tipo" },
+        { title: "Cantidad", flex: 0.8, render: (l) => l.totalPrendas || 0 },
+        { title: "Total", flex: 1.1, render: (l) => <Text style={styles.money}>{pesos(l.totalLote)}</Text> },
+        { title: "Estado", flex: 1.4, render: estado },
+        {
+          title: "Acciones",
+          flex: onEditar ? 1.4 : 1,
+          render: (l) => <Acciones onVer={() => onVer(l)} onEditar={onEditar && (() => onEditar(l))} onEliminar={() => onEliminar(l)} />,
+        },
+      ]}
+      renderCard={(l) => (
+        <>
+          <View style={styles.rowBetween}>
+            <Text style={[styles.cardTitle, styles.flex]} numberOfLines={1}>{l.referenciaLote || "Sin ref."}</Text>
+            {estado(l)}
+          </View>
+          <View style={{ gap: 2 }}>
+            <Text style={styles.body} numberOfLines={1}>{l.cliente || "Sin cliente"}</Text>
+            <Text style={styles.muted}>{l.tipoPrenda || "Sin tipo"} · {l.totalPrendas || 0} prendas</Text>
+            <Text style={styles.muted}>Salida: {l.fechaSalida || "sin fecha"}</Text>
+          </View>
+          <View style={styles.divider} />
+          <View style={styles.rowBetween}>
+            <Text style={styles.money}>{pesos(l.totalLote)}</Text>
+            <View style={{ flexDirection: "row", alignItems: "center" }}>
+              <Button compact onPress={() => onVer(l)}>Ver</Button>
+              <Acciones onEditar={onEditar && (() => onEditar(l))} onEliminar={() => onEliminar(l)} />
+            </View>
+          </View>
+        </>
+      )}
+    />
+  );
+}

@@ -1,20 +1,20 @@
 // src/screens/historialLotes.tsx
 import React, { useState, useEffect } from "react";
-import { View, ScrollView, Text, TextInput, TouchableOpacity } from "react-native";
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { Button, Menu, Portal, Dialog } from "react-native-paper";
+import { Text, View } from "react-native";
 import { collection, onSnapshot, doc, deleteDoc, updateDoc } from "firebase/firestore";
 import { db } from "../firebase/firebaseConfig";
-import styles from "../styles/historialLotes.styles.responsive";
+import useStyles from "../styles/useStyles";
+import { ConfirmarEliminar, EmptyState, pesos, SearchBar, Stats } from "../components/ui";
+import LotesList from "../components/lotesList";
 import Layout from "../components/layout";
 import { useNavigation } from "@react-navigation/native";
 import { Lote } from "../types/lote";
 
 export default function HistorialLotes() {
+    const styles = useStyles();
     const [lotes, setLotes] = useState<Lote[]>([]);
     const [loading, setLoading] = useState(true);
     const [search, setSearch] = useState("");
-    const [menuVisible, setMenuVisible] = useState<string | null>(null);
     const [dialogoEliminar, setDialogoEliminar] = useState(false);
     const [loteAEliminar, setLoteAEliminar] = useState<Lote | null>(null);
     const navigation = useNavigation();
@@ -79,160 +79,43 @@ export default function HistorialLotes() {
     const totalIngresoHistorial = lotes.reduce((sum, l) => sum + (Number(l.totalLote) || 0), 0);
 
     return (
-        <Layout title="Historial de Lotes" scrollable>
-            <SafeAreaView style={styles.container}>
-                {/* Barra de búsqueda */}
-                <TextInput
-                    style={styles.searchBar}
-                    placeholder="Buscar en historial..."
-                    value={search}
-                    onChangeText={setSearch}
+        <Layout title="Historial" subtitle="Lotes completados">
+            <Stats
+                items={[
+                    { value: lotes.length, label: "Completados" },
+                    { value: pesos(totalIngresoHistorial), label: "Ingresos totales" },
+                ]}
+            />
+            <View style={styles.toolbar}>
+                <SearchBar placeholder="Buscar en el historial" value={search} onChangeText={setSearch} />
+            </View>
+
+            <Text style={styles.sectionTitle}>Lotes completados</Text>
+            {loading ? (
+                <EmptyState loading text="Cargando historial..." />
+            ) : lotesFiltrados.length === 0 ? (
+                <EmptyState
+                    text={
+                        search
+                            ? "No se encontraron lotes con ese criterio"
+                            : "Los lotes aparecerán aquí cuando cambies su estado a Completado"
+                    }
                 />
+            ) : (
+                <LotesList
+                    lotes={lotesFiltrados}
+                    onVer={(lote) => (navigation as any).navigate("LoteDetalles", { lote })}
+                    onEliminar={confirmarEliminacion}
+                    onEstado={actualizarEstado}
+                />
+            )}
 
-                {/* Estadísticas del historial */}
-                <View style={styles.statsRow}>
-                    <View style={styles.statCard}>
-                        <Text style={styles.statNumber}>{lotes.length}</Text>
-                        <Text style={styles.statLabel}>Lotes Completados</Text>
-                    </View>
-                    <View style={styles.statCard}>
-                        <Text style={styles.statNumber}>
-                            ${Math.floor(totalIngresoHistorial / 1000)}K
-                        </Text>
-                        <Text style={styles.statLabel}>Ingresos Totales</Text>
-                    </View>
-                </View>
-
-                <Text style={styles.sectionTitle}>Historial de Lotes Completados</Text>
-
-                {loading ? (
-                    <View style={styles.loadingContainer}>
-                        <Text style={styles.loadingText}>Cargando historial...</Text>
-                    </View>
-                ) : lotesFiltrados.length === 0 ? (
-                    <View style={styles.emptyContainer}>
-                        <Text style={styles.emptyText}>
-                            {search
-                                ? "No se encontraron lotes con ese criterio"
-                                : "No hay lotes completados aun"}
-                        </Text>
-                        <Text style={[styles.emptyText, { fontSize: 14, marginTop: 10 }]}>
-                            Los lotes apareceran aqui cuando cambies su estado a Completado
-                        </Text>
-                    </View>
-                ) : (
-                    <ScrollView horizontal contentContainerStyle={styles.tableScrollContainer} showsHorizontalScrollIndicator>
-                        <View style={styles.tableContainer}>
-                            <View style={styles.tableHeader}>
-                                <Text style={[styles.tableCell, styles.headerText, styles.colReferencia]}>Ref. Lote</Text>
-                                <Text style={[styles.tableCell, styles.headerText, styles.colCliente]}>Cliente</Text>
-                                <Text style={[styles.tableCell, styles.headerText, styles.colFecha]}>Fecha Salida</Text>
-                                <Text style={[styles.tableCell, styles.headerText, styles.colTipo]}>Tipo Prenda</Text>
-                                <Text style={[styles.tableCell, styles.headerText, styles.colCantidad]}>Cantidad</Text>
-                                <Text style={[styles.tableCell, styles.headerText, styles.colTotal]}>Total</Text>
-                                <Text style={[styles.tableCell, styles.headerText, styles.colEstado]}>Estado</Text>
-                                <Text style={[styles.tableCell, styles.headerText, styles.colAcciones]}>Acciones</Text>
-                            </View>
-
-                            {lotesFiltrados.map((lote) => (
-                                <View key={lote.id} style={styles.tableRow}>
-                                    <Text style={[styles.tableCell, styles.colReferencia]}>
-                                        {lote.referenciaLote || "Sin ref."}
-                                    </Text>
-                                    <Text style={[styles.tableCell, styles.colCliente]}>
-                                        {lote.cliente || "Sin cliente"}
-                                    </Text>
-                                    <Text style={[styles.tableCell, styles.colFecha]}>
-                                        {lote.fechaSalida || "Sin fecha"}
-                                    </Text>
-                                    <Text style={[styles.tableCell, styles.colTipo]}>
-                                        {lote.tipoPrenda || "Sin tipo"}
-                                    </Text>
-                                    <Text style={[styles.tableCell, styles.colCantidad]}>
-                                        {lote.totalPrendas || 0}
-                                    </Text>
-                                    <Text style={[styles.tableCell, styles.colTotal]}>
-                                        ${(Number(lote.totalLote) || 0).toLocaleString("es-CO")}
-                                    </Text>
-
-                                    {/* Estado con dropdown */}
-                                    <View style={[styles.tableCell, styles.colEstado]}>
-                                        <Menu
-                                            visible={menuVisible === lote.id}
-                                            onDismiss={() => setMenuVisible(null)}
-                                            anchor={
-                                                <Button
-                                                    mode="outlined"
-                                                    onPress={() => setMenuVisible(menuVisible === lote.id ? null : lote.id)}
-                                                    style={[
-                                                        styles.estadoButton,
-                                                        lote.estado === "Completado" && styles.estadoCompletado,
-                                                        lote.estado === "En proceso" && styles.estadoProceso,
-                                                    ]}
-                                                >
-                                                    {lote.estado || "Completado"}
-                                                </Button>
-                                            }
-                                        >
-                                            {["Recibido", "En proceso", "Completado"].map((estado) => (
-                                                <Menu.Item
-                                                    key={estado}
-                                                    onPress={() => {
-                                                        actualizarEstado(lote.id, estado);
-                                                        setMenuVisible(null);
-                                                    }}
-                                                    title={estado}
-                                                />
-                                            ))}
-                                        </Menu>
-                                    </View>
-
-                                    {/* Acciones */}
-                                    <View style={[styles.tableCell, styles.colAcciones]}>
-                                        <View style={styles.accionesRow}>
-                                            <TouchableOpacity
-                                                onPress={() => (navigation as any).navigate("LoteDetalles", { lote })}
-                                            >
-                                                <Text style={styles.verButton}>Ver</Text>
-                                            </TouchableOpacity>
-                                            <TouchableOpacity
-                                                onPress={() => confirmarEliminacion(lote)}
-                                            >
-                                                <Text style={styles.eliminarButton}>Eliminar</Text>
-                                            </TouchableOpacity>
-                                        </View>
-                                    </View>
-                                </View>
-                            ))}
-                        </View>
-                    </ScrollView>
-                )}
-
-                {/* Diálogo de confirmación de eliminación */}
-                <Portal>
-                    <Dialog
-                        visible={dialogoEliminar}
-                        onDismiss={() => setDialogoEliminar(false)}
-                    >
-                        <Dialog.Title>Confirmar eliminacion</Dialog.Title>
-                        <Dialog.Content>
-                            <Text>
-                                Estas seguro de eliminar permanentemente el lote{" "}
-                                <Text style={{ fontWeight: "bold" }}>
-                                    {loteAEliminar?.referenciaLote}
-                                </Text>
-                                ? Esta accion no se puede deshacer.
-                            </Text>
-                        </Dialog.Content>
-                        <Dialog.Actions>
-                            <Button onPress={() => setDialogoEliminar(false)}>Cancelar</Button>
-                            <Button onPress={eliminarLote} textColor="#FF3B30">
-                                Eliminar
-                            </Button>
-                        </Dialog.Actions>
-                    </Dialog>
-                </Portal>
-            </SafeAreaView>
+            <ConfirmarEliminar
+                visible={dialogoEliminar}
+                texto={`¿Seguro que quieres eliminar el lote ${loteAEliminar?.referenciaLote || ""}?`}
+                onCancel={() => setDialogoEliminar(false)}
+                onConfirm={eliminarLote}
+            />
         </Layout>
     );
 }

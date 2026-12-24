@@ -1,23 +1,36 @@
 import React from "react";
-import { SafeAreaView, View, Text } from "react-native";
-import styles from "../styles/layout.styles.responsive";
-import { ScrollView } from "react-native-gesture-handler";
-import { ScreenContentWrapper } from "react-native-screens";
+import { Image, ScrollView, Text, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { IconButton } from "react-native-paper";
+import useStyles from "../styles/useStyles";
 
-type Propiedades = {
+type Props = {
   title: string;
+  subtitle?: string;
+  onBack?: () => void;
+  right?: React.ReactNode;
   children: React.ReactNode;
 };
 
-export default function Layout({ title, children, scrollable = false }: Propiedades & { scrollable?: boolean }) {
-  const ContentWrapper = scrollable ? ScrollView : View;
+export default function Layout({ title, subtitle, onBack, right, children }: Props) {
+  const styles = useStyles();
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.screen} edges={onBack ? ["top", "left", "right", "bottom"] : ["top", "left", "right"]}>
       <View style={styles.header}>
-        <Text style={styles.title}>{title}</Text>
+        {onBack ? (
+          <IconButton icon="arrow-left" accessibilityLabel="Volver" onPress={onBack} style={{ margin: 0 }} />
+        ) : (
+          <Image source={require("../../assets/Logo.png")} style={styles.headerLogo} />
+        )}
+        <View style={styles.flex}>
+          <Text style={styles.headerTitle} numberOfLines={1}>{title}</Text>
+          {subtitle ? <Text style={styles.headerSubtitle} numberOfLines={1}>{subtitle}</Text> : null}
+        </View>
+        {right}
       </View>
-      <ContentWrapper style={styles.content}>{children}</ContentWrapper>
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        {children}
+      </ScrollView>
     </SafeAreaView>
   );
 }
-  

@@ -1,30 +1,30 @@
 // src/screens/dashBoard.tsx
 import React, { useState, useEffect } from "react";
-import { View, ScrollView, Text, TextInput, TouchableOpacity, Modal } from "react-native";
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { Card, Button, Menu, Portal, Dialog } from "react-native-paper";
+import { Text, View } from "react-native";
+import { Button } from "react-native-paper";
 import { collection, onSnapshot, doc, updateDoc, deleteDoc } from "firebase/firestore";
 import { db } from "../firebase/firebaseConfig";
 import RegistroLotes from "./registroLotes";
 import RegistroPrendas from "./registroPrendas";
 import Clientes from "./clientes";
-import styles from "../styles/dashboard.styles.responsive";
+import useStyles from "../styles/useStyles";
+import { ConfirmarEliminar, EmptyState, Field, FormDialog, SearchBar, Stats, TallasInput } from "../components/ui";
+import LotesList from "../components/lotesList";
 import Layout from "../components/layout";
 import { useNavigation } from "@react-navigation/native";
 import { Lote } from "../types/lote";
 import WhatsAppService from "../services/whatsappService";
 
 export default function Dashboard() {
+  const styles = useStyles();
   const [visibleForm, setVisibleForm] = useState<null | "lotes" | "prendas" | "clientes">(null);
   const [lotes, setLotes] = useState<Lote[]>([]);
   const [loading, setLoading] = useState(true);
-  const [menuVisible, setMenuVisible] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [loteEditando, setLoteEditando] = useState<Lote | null>(null);
   const [dialogoEliminar, setDialogoEliminar] = useState(false);
   const [loteAEliminar, setLoteAEliminar] = useState<Lote | null>(null);
   const navigation = useNavigation();
-  const [mensaje, setMensaje] = useState("");
 
   useEffect(() => {
     const unsubscribe = onSnapshot(collection(db, "lotes"), (snapshot) => {
@@ -40,10 +40,6 @@ export default function Dashboard() {
     });
     return () => unsubscribe();
   }, []);
-
-  const toggleForm = (formName: "lotes" | "prendas" | "clientes") => {
-    setVisibleForm(visibleForm === formName ? null : formName);
-  };
 
   // En dashBoard.tsx
   const actualizarEstado = async (id: string, nuevoEstado: string) => {
@@ -115,397 +111,104 @@ export default function Dashboard() {
 
   const forms: Record<string, { title: string; component: React.ReactNode }> = {
     lotes: {
-      title: "Registro de lotes",
+      title: "Nuevo lote",
       component: <RegistroLotes onSuccess={handleCloseForm} />
     },
     prendas: {
-      title: "Registro de prendas",
+      title: "Nueva prenda",
       component: <RegistroPrendas onSuccess={handleCloseForm} />
     },
     clientes: {
-      title: "Registro de clientes",
+      title: "Nuevo cliente",
       component: <Clientes onSuccess={handleCloseForm} />
     },
   };
 
+  const editar = (campo: string, valor: string) =>
+    setLoteEditando((actual) => (actual ? { ...actual, [campo]: valor } : actual));
+
   return (
-    <Layout title="Dashboard" scrollable>
-      <SafeAreaView style={styles.container}>
-        <View style={styles.buttonRow}>
-          <Button mode="contained" onPress={() => toggleForm("lotes")} style={styles.button}>
-            {visibleForm === "lotes" ? "Cerrar" : "Agregar Lote"}
+    <Layout title="Lotes" subtitle="Mary Terminación">
+      <View style={styles.toolbar}>
+        <View style={styles.actions}>
+          <Button mode="contained" icon="plus" style={styles.actionMain} onPress={() => setVisibleForm("lotes")}>
+            Nuevo lote
           </Button>
-          <Button mode="contained" onPress={() => toggleForm("prendas")} style={styles.button}>
-            {visibleForm === "prendas" ? "Cerrar" : "Agregar Prendas"}
+          <Button mode="outlined" icon="tshirt-crew-outline" style={styles.actionSecondary} onPress={() => setVisibleForm("prendas")}>
+            Prenda
           </Button>
-          <Button mode="contained" onPress={() => toggleForm("clientes")} style={styles.button}>
-            {visibleForm === "clientes" ? "Cerrar" : "Agregar Clientes"}
+          <Button mode="outlined" icon="account-plus-outline" style={styles.actionSecondary} onPress={() => setVisibleForm("clientes")}>
+            Cliente
           </Button>
         </View>
+        <SearchBar placeholder="Buscar cliente, referencia o tipo" value={search} onChangeText={setSearch} />
+      </View>
 
-        <TextInput
-          style={styles.searchBar}
-          placeholder="Buscar por cliente, referencia, tipo o cantidad..."
-          value={search}
-          onChangeText={setSearch}
-        />
+      <Stats
+        items={[
+          { value: lotes.length, label: "Activos" },
+          { value: lotes.filter((l) => l.estado === "Recibido").length, label: "Recibidos" },
+          { value: lotes.filter((l) => l.estado === "En proceso").length, label: "En proceso" },
+        ]}
+      />
 
-        <View style={styles.statsRow}>
-          <View style={styles.statCard}>
-            <Text style={styles.statNumber}>{lotes.length}</Text>
-            <Text style={styles.statLabel}>Total Lotes</Text>
-          </View>
-          <View style={styles.statCard}>
-            <Text style={styles.statNumber}>
-              {lotes.filter(l => l.estado === "Recibido").length}
-            </Text>
-            <Text style={styles.statLabel}>Recibidos</Text>
-          </View>
-          <View style={styles.statCard}>
-            <Text style={styles.statNumber}>
-              {lotes.filter(l => l.estado === "En proceso").length}
-            </Text>
-            <Text style={styles.statLabel}>En Proceso</Text>
-          </View>
-        </View>
-
-        <Text style={styles.sectionTitle}>Lotes registrados</Text>
-
-        {loading ? (
-          <View style={styles.loadingContainer}>
-            <Text style={styles.loadingText}>Cargando lotes...</Text>
-          </View>
-        ) : lotesFiltrados.length === 0 ? (
-          <View style={styles.emptyContainer}>
-            <Text style={styles.emptyText}>
-              {search ? "No se encontraron lotes con ese criterio" : "No hay lotes registrados"}
-            </Text>
-            {!search && (
-              <Button mode="contained" onPress={() => toggleForm("lotes")} style={{ marginTop: 10 }}>
-                Crear primer lote
-              </Button>
-            )}
-          </View>
-        ) : (
-          <ScrollView horizontal contentContainerStyle={styles.tableScrollContainer} showsHorizontalScrollIndicator>
-            <View style={styles.tableContainer}>
-              <View style={styles.tableHeader}>
-                <Text style={[styles.tableCell, styles.headerText, styles.colReferencia]}>Ref. Lote</Text>
-                <Text style={[styles.tableCell, styles.headerText, styles.colCliente]}>Cliente</Text>
-                <Text style={[styles.tableCell, styles.headerText, styles.colFecha]}>Fecha Salida</Text>
-                <Text style={[styles.tableCell, styles.headerText, styles.colTipo]}>Tipo Prenda</Text>
-                <Text style={[styles.tableCell, styles.headerText, styles.colCantidad]}>Cantidad</Text>
-                <Text style={[styles.tableCell, styles.headerText, styles.colTotal]}>Total</Text>
-                <Text style={[styles.tableCell, styles.headerText, styles.colEstado]}>Estado</Text>
-                <Text style={[styles.tableCell, styles.headerText, styles.colAcciones]}>Acciones</Text>
-              </View>
-
-              {lotesFiltrados.map((lote) => (
-                <View key={lote.id} style={styles.tableRow}>
-                  <Text style={[styles.tableCell, styles.colReferencia]}>
-                    {lote.referenciaLote || "Sin ref."}
-                  </Text>
-                  <Text style={[styles.tableCell, styles.colCliente]}>
-                    {lote.cliente || "Sin cliente"}
-                  </Text>
-                  <Text style={[styles.tableCell, styles.colFecha]}>
-                    {lote.fechaSalida || "Sin fecha"}
-                  </Text>
-                  <Text style={[styles.tableCell, styles.colTipo]}>
-                    {lote.tipoPrenda || "Sin tipo"}
-                  </Text>
-                  <Text style={[styles.tableCell, styles.colCantidad]}>
-                    {lote.totalPrendas || 0}
-                  </Text>
-                  <Text style={[styles.tableCell, styles.colTotal]}>
-                    ${(Number(lote.totalLote) || 0).toLocaleString("es-CO")}
-                  </Text>
-
-                  <View style={[styles.tableCell, styles.colEstado]}>
-                    <Menu
-                      visible={menuVisible === lote.id}
-                      onDismiss={() => setMenuVisible(null)}
-                      anchor={
-                        <Button
-                          mode="outlined"
-                          onPress={() => setMenuVisible(menuVisible === lote.id ? null : lote.id)}
-                          style={[
-                            styles.estadoButton,
-                            lote.estado === "En proceso" && styles.estadoProceso,
-                          ]}
-                        >
-                          {lote.estado || "Recibido"}
-                        </Button>
-                      }
-                    >
-                      {["Recibido", "En proceso", "Completado"].map((estado) => (
-                        <Menu.Item
-                          key={estado}
-                          onPress={() => {
-                            actualizarEstado(lote.id, estado);
-                            setMenuVisible(null);
-                          }}
-                          title={estado}
-                        />
-                      ))}
-                    </Menu>
-                  </View>
-
-                  <View style={[styles.tableCell, styles.colAcciones]}>
-                    <View style={styles.accionesRow}>
-                      <TouchableOpacity onPress={() => (navigation as any).navigate("LoteDetalles", { lote })}>
-                        <Text style={styles.verButton}>Ver</Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity onPress={() => iniciarEdicion(lote)}>
-                        <Text style={styles.editarButton}>Editar</Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity onPress={() => confirmarEliminacion(lote)}>
-                        <Text style={styles.eliminarButton}>Eliminar</Text>
-                      </TouchableOpacity>
-                    </View>
-                  </View>
-                </View>
-              ))}
-            </View>
-          </ScrollView>
-        )}
-
-        {/* Modal para agregar */}
-        <Portal>
-          {visibleForm && (
-            <View style={styles.overlay}>
-              <Card style={styles.overlayCard}>
-                <Card.Title title={forms[visibleForm].title} titleStyle={styles.overlayTitle} />
-                <Card.Content style={styles.overlayContent}>
-                  <ScrollView showsVerticalScrollIndicator contentContainerStyle={{ paddingBottom: 20 }}>
-                    {forms[visibleForm].component}
-                  </ScrollView>
-                </Card.Content>
-                <Card.Actions style={{ justifyContent: "flex-end", padding: 16 }}>
-                  <Button onPress={() => setVisibleForm(null)} mode="outlined">
-                    Cerrar
-                  </Button>
-                </Card.Actions>
-              </Card>
-            </View>
+      <Text style={styles.sectionTitle}>Lotes activos</Text>
+      {loading ? (
+        <EmptyState loading text="Cargando lotes..." />
+      ) : lotesFiltrados.length === 0 ? (
+        <EmptyState text={search ? "No se encontraron lotes con ese criterio" : "No hay lotes activos"}>
+          {!search && (
+            <Button mode="contained" onPress={() => setVisibleForm("lotes")}>
+              Crear lote
+            </Button>
           )}
-        </Portal>
+        </EmptyState>
+      ) : (
+        <LotesList
+          lotes={lotesFiltrados}
+          onVer={(lote) => (navigation as any).navigate("LoteDetalles", { lote })}
+          onEditar={iniciarEdicion}
+          onEliminar={confirmarEliminacion}
+          onEstado={actualizarEstado}
+        />
+      )}
 
-        {/* Modal de edición completo */}
-        <Modal
-          visible={!!loteEditando}
-          transparent
-          animationType="slide"
-          onRequestClose={() => setLoteEditando(null)}
-        >
-          <View style={styles.modalOverlay}>
-            <View style={styles.modalContent}>
-              <View style={styles.modalHeader}>
-                <Text style={styles.modalTitle}>Editar Lote</Text>
-                <TouchableOpacity onPress={() => setLoteEditando(null)}>
-                  <Text style={styles.cerrarModal}>Cerrar</Text>
-                </TouchableOpacity>
-              </View>
+      <FormDialog visible={!!visibleForm} title={visibleForm ? forms[visibleForm].title : ""} onClose={handleCloseForm}>
+        {visibleForm && forms[visibleForm].component}
+      </FormDialog>
 
-              <ScrollView style={styles.modalBody} showsVerticalScrollIndicator>
-                {loteEditando && (
-                  <>
-                    {/* FECHAS */}
-                    <Text style={styles.modalSectionTitle}>Fechas</Text>
-
-                    <Text style={styles.modalLabel}>Fecha de entrada</Text>
-                    <TextInput
-                      style={styles.modalInput}
-                      value={loteEditando.fechaEntrada}
-                      onChangeText={(text) =>
-                        setLoteEditando({ ...loteEditando, fechaEntrada: text })
-                      }
-                      placeholder="YYYY-MM-DD"
-                    />
-
-                    <Text style={styles.modalLabel}>Fecha de salida</Text>
-                    <TextInput
-                      style={styles.modalInput}
-                      value={loteEditando.fechaSalida}
-                      onChangeText={(text) =>
-                        setLoteEditando({ ...loteEditando, fechaSalida: text })
-                      }
-                      placeholder="YYYY-MM-DD"
-                    />
-
-                    {/* INFORMACIÓN GENERAL */}
-                    <Text style={styles.modalSectionTitle}>Informacion General</Text>
-
-                    <Text style={styles.modalLabel}>Referencia del lote</Text>
-                    <TextInput
-                      style={styles.modalInput}
-                      value={loteEditando.referenciaLote}
-                      onChangeText={(text) =>
-                        setLoteEditando({ ...loteEditando, referenciaLote: text })
-                      }
-                    />
-
-                    <Text style={styles.modalLabel}>Cliente</Text>
-                    <TextInput
-                      style={styles.modalInput}
-                      value={loteEditando.cliente}
-                      onChangeText={(text) =>
-                        setLoteEditando({ ...loteEditando, cliente: text })
-                      }
-                    />
-
-                    <Text style={styles.modalLabel}>Tipo de prenda</Text>
-                    <TextInput
-                      style={styles.modalInput}
-                      value={loteEditando.tipoPrenda}
-                      onChangeText={(text) =>
-                        setLoteEditando({ ...loteEditando, tipoPrenda: text })
-                      }
-                    />
-
-                    <Text style={styles.modalLabel}>Referencia de prenda</Text>
-                    <TextInput
-                      style={styles.modalInput}
-                      value={loteEditando.referenciaPrenda}
-                      onChangeText={(text) =>
-                        setLoteEditando({ ...loteEditando, referenciaPrenda: text })
-                      }
-                    />
-
-                    <Text style={styles.modalLabel}>Colores</Text>
-                    <TextInput
-                      style={styles.modalInput}
-                      value={String(loteEditando.colores || "")}
-                      onChangeText={(text) =>
-                        setLoteEditando({ ...loteEditando, colores: text })
-                      }
-                      keyboardType="numeric"
-                    />
-
-                    {/* TALLAS */}
-                    <Text style={styles.modalSectionTitle}>Cantidades por Talla</Text>
-
-                    <Text style={styles.modalLabel}>XS</Text>
-                    <TextInput
-                      style={styles.modalInput}
-                      value={String(loteEditando.xs || "")}
-                      onChangeText={(text) =>
-                        setLoteEditando({ ...loteEditando, xs: text })
-                      }
-                      keyboardType="numeric"
-                    />
-
-                    <Text style={styles.modalLabel}>S</Text>
-                    <TextInput
-                      style={styles.modalInput}
-                      value={String(loteEditando.s || "")}
-                      onChangeText={(text) =>
-                        setLoteEditando({ ...loteEditando, s: text })
-                      }
-                      keyboardType="numeric"
-                    />
-
-                    <Text style={styles.modalLabel}>M</Text>
-                    <TextInput
-                      style={styles.modalInput}
-                      value={String(loteEditando.m || "")}
-                      onChangeText={(text) =>
-                        setLoteEditando({ ...loteEditando, m: text })
-                      }
-                      keyboardType="numeric"
-                    />
-
-                    <Text style={styles.modalLabel}>L</Text>
-                    <TextInput
-                      style={styles.modalInput}
-                      value={String(loteEditando.l || "")}
-                      onChangeText={(text) =>
-                        setLoteEditando({ ...loteEditando, l: text })
-                      }
-                      keyboardType="numeric"
-                    />
-
-                    <Text style={styles.modalLabel}>XL</Text>
-                    <TextInput
-                      style={styles.modalInput}
-                      value={String(loteEditando.xl || "")}
-                      onChangeText={(text) =>
-                        setLoteEditando({ ...loteEditando, xl: text })
-                      }
-                      keyboardType="numeric"
-                    />
-
-                    {/* TOTALES */}
-                    <Text style={styles.modalSectionTitle}>Totales</Text>
-
-                    <Text style={styles.modalLabel}>Total de prendas</Text>
-                    <TextInput
-                      style={styles.modalInput}
-                      value={String(loteEditando.totalPrendas || "")}
-                      onChangeText={(text) =>
-                        setLoteEditando({ ...loteEditando, totalPrendas: text })
-                      }
-                      keyboardType="numeric"
-                    />
-
-                    <Text style={styles.modalLabel}>Total del lote (COP)</Text>
-                    <TextInput
-                      style={styles.modalInput}
-                      value={String(loteEditando.totalLote || "")}
-                      onChangeText={(text) =>
-                        setLoteEditando({ ...loteEditando, totalLote: text })
-                      }
-                      keyboardType="numeric"
-                    />
-
-                    {/* INSUMOS */}
-                    <Text style={styles.modalSectionTitle}>Insumos</Text>
-
-                    <Text style={styles.modalLabel}>Insumos (opcional)</Text>
-                    <TextInput
-                      style={[styles.modalInput, { height: 80 }]}
-                      value={loteEditando.insumos}
-                      onChangeText={(text) =>
-                        setLoteEditando({ ...loteEditando, insumos: text })
-                      }
-                      multiline
-                      placeholder="Botones, hilos, etiquetas..."
-                    />
-                  </>
-                )}
-              </ScrollView>
-
-              <View style={styles.modalActions}>
-                <Button mode="outlined" onPress={() => setLoteEditando(null)}>
-                  Cancelar
-                </Button>
-                <Button mode="contained" onPress={guardarEdicion}>
-                  Guardar Cambios
-                </Button>
-              </View>
+      <FormDialog visible={!!loteEditando} title="Editar lote" onClose={() => setLoteEditando(null)} onSave={guardarEdicion}>
+        {loteEditando && (
+          <>
+            <View style={styles.fields}>
+              <Field half label="Fecha de entrada" placeholder="AAAA-MM-DD" value={loteEditando.fechaEntrada} onChangeText={(t) => editar("fechaEntrada", t)} />
+              <Field half label="Fecha de salida" placeholder="AAAA-MM-DD" value={loteEditando.fechaSalida} onChangeText={(t) => editar("fechaSalida", t)} />
+              <Field half label="Referencia del lote" value={loteEditando.referenciaLote} onChangeText={(t) => editar("referenciaLote", t)} />
+              <Field half label="Cliente" value={loteEditando.cliente} onChangeText={(t) => editar("cliente", t)} />
+              <Field half label="Tipo de prenda" value={loteEditando.tipoPrenda} onChangeText={(t) => editar("tipoPrenda", t)} />
+              <Field half label="Referencia de prenda" value={loteEditando.referenciaPrenda} onChangeText={(t) => editar("referenciaPrenda", t)} />
+              <Field label="Colores" keyboardType="numeric" value={String(loteEditando.colores || "")} onChangeText={(t) => editar("colores", t)} />
             </View>
-          </View>
-        </Modal>
 
-        {/* Diálogo de eliminación */}
-        <Portal>
-          <Dialog visible={dialogoEliminar} onDismiss={() => setDialogoEliminar(false)}>
-            <Dialog.Title>Confirmar eliminacion</Dialog.Title>
-            <Dialog.Content>
-              <Text>
-                Estas seguro de eliminar el lote{" "}
-                <Text style={{ fontWeight: "bold" }}>{loteAEliminar?.referenciaLote}</Text>?
-              </Text>
-            </Dialog.Content>
-            <Dialog.Actions>
-              <Button onPress={() => setDialogoEliminar(false)}>Cancelar</Button>
-              <Button onPress={eliminarLote} textColor="#FF3B30">
-                Eliminar
-              </Button>
-            </Dialog.Actions>
-          </Dialog>
-        </Portal>
-      </SafeAreaView>
+            <Text style={styles.sectionTitle}>Cantidades por talla</Text>
+            <TallasInput valores={loteEditando} onChange={editar} />
+
+            <Text style={styles.sectionTitle}>Totales</Text>
+            <View style={styles.fields}>
+              <Field half label="Total de prendas" keyboardType="numeric" value={String(loteEditando.totalPrendas || "")} onChangeText={(t) => editar("totalPrendas", t)} />
+              <Field half label="Total del lote (COP)" keyboardType="numeric" value={String(loteEditando.totalLote || "")} onChangeText={(t) => editar("totalLote", t)} />
+              <Field label="Insumos (opcional)" multiline placeholder="Botones, hilos, etiquetas..." value={loteEditando.insumos} onChangeText={(t) => editar("insumos", t)} />
+            </View>
+          </>
+        )}
+      </FormDialog>
+
+      <ConfirmarEliminar
+        visible={dialogoEliminar}
+        texto={`¿Seguro que quieres eliminar el lote ${loteAEliminar?.referenciaLote || ""}?`}
+        onCancel={() => setDialogoEliminar(false)}
+        onConfirm={eliminarLote}
+      />
     </Layout>
   );
 }
