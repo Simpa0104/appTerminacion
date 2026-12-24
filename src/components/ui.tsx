@@ -22,6 +22,9 @@ import { colors, estadoColors } from "../styles/theme";
 
 export const TALLAS = ["xs", "s", "m", "l", "xl"] as const;
 
+/** Aviso cuando Firebase rechaza la lectura o falla. */
+export const ERROR_CARGA = "No se pudieron cargar los datos. Revisa tu conexión y que tu cuenta tenga permiso.";
+
 export const pesos = (valor: unknown) => `$${(Number(valor) || 0).toLocaleString("es-CO")}`;
 
 export function SearchBar({ value, onChangeText, placeholder }: { value: string; onChangeText: (t: string) => void; placeholder: string }) {

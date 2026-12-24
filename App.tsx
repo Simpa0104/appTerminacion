@@ -1,4 +1,6 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
+import { ActivityIndicator, View } from "react-native";
+import { onAuthStateChanged, User } from "firebase/auth";
 import { NavigationContainer } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
@@ -9,6 +11,8 @@ import { StatusBar } from "expo-status-bar";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { colors } from "./src/styles/theme";
 import { useDevice } from "./src/styles/useStyles";
+import { auth } from "./src/firebase/auth";
+import Login from "./src/screens/login";
 import DashBoard from "./src/screens/dashBoard";
 import LoteDetalles from "./src/screens/LoteDetalles";
 import HistorialPrendas from "./src/screens/historialPrendas";
@@ -59,18 +63,36 @@ function TabNavigator() {
   );
 }
 
+function Contenido() {
+  // undefined: todavía se está comprobando si hay una sesión guardada.
+  const [usuario, setUsuario] = useState<User | null | undefined>(undefined);
+  useEffect(() => onAuthStateChanged(auth, setUsuario), []);
+
+  if (usuario === undefined) {
+    return (
+      <View style={{ flex: 1, justifyContent: "center", backgroundColor: colors.background }}>
+        <ActivityIndicator size="large" color={colors.primary} />
+      </View>
+    );
+  }
+  if (!usuario) return <Login />;
+  return (
+    <NavigationContainer>
+      <Stack.Navigator id={undefined} screenOptions={{ headerShown: false }}>
+        <Stack.Screen name="MainTabs" component={TabNavigator} />
+        <Stack.Screen name="LoteDetalles" component={LoteDetalles} />
+      </Stack.Navigator>
+    </NavigationContainer>
+  );
+}
+
 export default function App() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         <StatusBar style="dark" />
         <PaperProvider theme={paperTheme}>
-          <NavigationContainer>
-            <Stack.Navigator id={undefined} screenOptions={{ headerShown: false }}>
-              <Stack.Screen name="MainTabs" component={TabNavigator} />
-              <Stack.Screen name="LoteDetalles" component={LoteDetalles} />
-            </Stack.Navigator>
-          </NavigationContainer>
+          <Contenido />
         </PaperProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>

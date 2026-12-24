@@ -17,7 +17,6 @@
       "bundleIdentifier": "com.anonymous.proyectoFinal"
     },
     "android": {
-      "label": "Mary Terminación",
       "versionCode": 3,
       "adaptiveIcon": {
         "foregroundImage": "./assets/Logo.png",
@@ -27,23 +26,15 @@
       "predictiveBackGestureEnabled": false,
       "package": "com.anonymous.proyectoFinal"
     },
-    "permissions": [
-      "android.permission.INTERNET",
-      "android.permission.WRITE_EXTERNAL_STORAGE",
-      "android.permission.READ_EXTERNAL_STORAGE"
-    ],
     "extra": {
       "eas": {
         "projectId": "2d1ae26a-62ca-4aa6-9045-084090957810"
       }
-    }
-  },
-  "web": {
-    "favicon": "./assets/Logo.png"
-  },
-  "extra": {
-    "eas": {
-      "projectId": "2d1ae26a-62ca-4aa6-9045-084090957810"
+    },
+    "web": {
+      "favicon": "./assets/Logo.png",
+      "bundler": "metro",
+      "output": "single"
     }
   }
 }

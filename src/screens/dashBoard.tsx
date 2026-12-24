@@ -8,7 +8,7 @@ import RegistroLotes from "./registroLotes";
 import RegistroPrendas from "./registroPrendas";
 import Clientes from "./clientes";
 import useStyles from "../styles/useStyles";
-import { ConfirmarEliminar, EmptyState, Field, FormDialog, SearchBar, Stats, TallasInput } from "../components/ui";
+import { ConfirmarEliminar, EmptyState, ERROR_CARGA, Field, FormDialog, SearchBar, Stats, TallasInput } from "../components/ui";
 import LotesList from "../components/lotesList";
 import Layout from "../components/layout";
 import { useNavigation } from "@react-navigation/native";
@@ -20,6 +20,7 @@ export default function Dashboard() {
   const [visibleForm, setVisibleForm] = useState<null | "lotes" | "prendas" | "clientes">(null);
   const [lotes, setLotes] = useState<Lote[]>([]);
   const [loading, setLoading] = useState(true);
+  const [errorCarga, setErrorCarga] = useState("");
   const [search, setSearch] = useState("");
   const [loteEditando, setLoteEditando] = useState<Lote | null>(null);
   const [dialogoEliminar, setDialogoEliminar] = useState(false);
@@ -36,6 +37,10 @@ export default function Dashboard() {
         return dateB.getTime() - dateA.getTime();
       });
       setLotes(lotesFiltradosEstado);
+      setLoading(false);
+    }, (err) => {
+      console.error("Error cargando lotes:", err);
+      setErrorCarga(ERROR_CARGA);
       setLoading(false);
     });
     return () => unsubscribe();
@@ -155,6 +160,8 @@ export default function Dashboard() {
       <Text style={styles.sectionTitle}>Lotes activos</Text>
       {loading ? (
         <EmptyState loading text="Cargando lotes..." />
+      ) : errorCarga ? (
+        <EmptyState text={errorCarga} />
       ) : lotesFiltrados.length === 0 ? (
         <EmptyState text={search ? "No se encontraron lotes con ese criterio" : "No hay lotes activos"}>
           {!search && (
