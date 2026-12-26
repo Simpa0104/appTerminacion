@@ -1,257 +1,172 @@
-// src/screens/registroPrendas.tsx
-import React, { useState, useEffect } from "react";
+// Formulario para crear o editar una prenda con los precios de sus procesos.
+import React, { useState } from "react";
 import { Text, View } from "react-native";
-import { Formik } from "formik";
+import { useFormik } from "formik";
 import * as Yup from "yup";
-import { Button, Portal, Snackbar } from "react-native-paper";
-import { addDoc } from "firebase/firestore";
-import { coleccion } from "../firebase/colecciones";
+import { Button } from "react-native-paper";
+import { addDoc, updateDoc } from "firebase/firestore";
+import { coleccion, documento } from "../firebase/colecciones";
 import useStyles from "../styles/useStyles";
 import { Field, pesos, ProcesoCustom, PROCESOS, ProcesosInput } from "../components/ui";
+import { escribirPesos, leerPesos, limpiarPesos, num } from "../utils/lotes";
+
+const requerido = Yup.string().trim().required("Requerido");
 
 const validationSchema = Yup.object().shape({
-  tipoPrenda: Yup.string().required("Campo requerido"),
-  marca: Yup.string().required("Campo requerido"),
-  referencia: Yup.string().required("Campo requerido"),
+  tipoPrenda: requerido,
+  marca: requerido,
+  referencia: requerido,
 });
 
-interface RegistroPrendasProps {
-  onSuccess?: () => void;
-}
+const texto = (valor: unknown) => String(valor ?? "");
 
-interface ProcesoPersonalizado {
-  id: string;
-  nombre: string;
-  precio: string;
-}
+/** Los precios se escriben como texto y se guardan como número. */
+const valoresIniciales = (prenda?: any): Record<string, any> => ({
+  tipoPrenda: texto(prenda?.tipoPrenda),
+  marca: texto(prenda?.marca),
+  referencia: texto(prenda?.referencia),
+  precioAbotonar: escribirPesos(num(prenda?.precioAbotonar)),
+  cantidadBotones: texto(prenda?.cantidadBotones || ""),
+  ...Object.fromEntries(
+    PROCESOS.flatMap((p) => [
+      [p.key, !!prenda?.[p.key]],
+      [p.precio, escribirPesos(num(prenda?.[p.precio]))],
+    ])
+  ),
+  procesosPersonalizados: (prenda?.procesosPersonalizados || []).map((p: any) => ({
+    nombre: texto(p.nombre),
+    precio: escribirPesos(num(p.precio)),
+  })),
+});
 
-export default function RegistroPrendas({ onSuccess }: RegistroPrendasProps) {
+const sumarProcesos = (v: Record<string, any>) =>
+  leerPesos(v.precioAbotonar) * num(v.cantidadBotones) +
+  PROCESOS.reduce((suma, p) => suma + (v[p.key] ? leerPesos(v[p.precio]) : 0), 0) +
+  v.procesosPersonalizados.reduce((suma: number, p: any) => suma + leerPesos(p.precio), 0);
+
+export default function RegistroPrendas({ prenda, onSuccess }: { prenda?: any; onSuccess?: () => void }) {
   const styles = useStyles();
-  const [visible, setVisible] = useState(false);
-  const [mensaje, setMensaje] = useState("");
-  const [precioTotal, setPrecioTotal] = useState(0);
-  const [procesosPersonalizados, setProcesosPersonalizados] = useState<ProcesoPersonalizado[]>([]);
+  const [error, setError] = useState("");
 
-  const agregarProcesoPersonalizado = () => {
-    const nuevoId = `custom_${Date.now()}`;
-    setProcesosPersonalizados([
-      ...procesosPersonalizados,
-      { id: nuevoId, nombre: "", precio: "" },
-    ]);
-  };
+  const form = useFormik<Record<string, any>>({
+    initialValues: valoresIniciales(prenda),
+    validationSchema,
+    validate: (v): Record<string, string> => {
+      const incompleto = v.procesosPersonalizados.findIndex((p: any) => !p.nombre.trim() !== !leerPesos(p.precio));
+      return incompleto < 0 ? {} : { procesosPersonalizados: `Escribe el nombre y el precio del proceso ${incompleto + 1}, o elimínalo` };
+    },
+    onSubmit: async (v) => {
+      setError("");
+      const datos = {
+        ...v,
+        tipoPrenda: v.tipoPrenda.trim(),
+        marca: v.marca.trim(),
+        referencia: v.referencia.trim(),
+        precioAbotonar: leerPesos(v.precioAbotonar),
+        cantidadBotones: num(v.cantidadBotones),
+        ...Object.fromEntries(PROCESOS.map((p) => [p.precio, leerPesos(v[p.precio])])),
+        procesosPersonalizados: v.procesosPersonalizados
+          .filter((p: any) => p.nombre.trim())
+          .map((p: any) => ({ nombre: p.nombre.trim(), precio: leerPesos(p.precio) })),
+        precioTotal: sumarProcesos(v),
+      };
+      try {
+        if (prenda) await updateDoc(documento("prendas", prenda.id), datos);
+        else await addDoc(coleccion("prendas"), datos);
+        onSuccess?.();
+      } catch (err) {
+        console.error("Error guardando la prenda:", err);
+        setError("No se pudo guardar la prenda. Revisa tu conexión.");
+      }
+    },
+  });
 
-  const eliminarProcesoPersonalizado = (id: string) => {
-    setProcesosPersonalizados(
-      procesosPersonalizados.filter((proceso) => proceso.id !== id)
-    );
-  };
+  const { values, errors, touched, setFieldValue, handleChange, handleBlur } = form;
+  const procesos: { nombre: string; precio: string }[] = values.procesosPersonalizados;
+  const enviado = form.submitCount > 0;
 
-  const actualizarProcesoPersonalizado = (
-    id: string,
-    campo: "nombre" | "precio",
-    valor: string
-  ) => {
-    setProcesosPersonalizados(
-      procesosPersonalizados.map((proceso) =>
-        proceso.id === id ? { ...proceso, [campo]: valor } : proceso
-      )
-    );
-  };
+  const cambiarProceso = (index: number, campo: "nombre" | "precio", valor: string) =>
+    setFieldValue("procesosPersonalizados", procesos.map((p, i) => (i === index ? { ...p, [campo]: valor } : p)));
+
+  const campoTexto = (campo: string, label: string, placeholder: string, half = true) => (
+    <Field
+      half={half}
+      label={label}
+      placeholder={placeholder}
+      value={values[campo]}
+      onChangeText={handleChange(campo)}
+      onBlur={handleBlur(campo)}
+      error={touched[campo] ? (errors[campo] as string) : undefined}
+    />
+  );
 
   return (
-    <>
-      <Formik
-        initialValues={{
-          tipoPrenda: "",
-          marca: "",
-          referencia: "",
-          precioAbotonar: "",
-          cantidadBotones: "",
-          pulir: false,
-          precioPulir: "",
-          planchar: false,
-          precioPlanchar: "",
-          etiquetar: false,
-          precioEtiquetar: "",
-          placa: false,
-          precioPlaca: "",
-          doblar: false,
-          precioDoblar: "",
-          empacar: false,
-          precioEmpacar: "",
-        }}
-        validationSchema={validationSchema}
-        onSubmit={async (values, { resetForm }) => {
-          try {
-            // Preparar procesos personalizados para guardar
-            const procesosPersonalizadosValidos = procesosPersonalizados
-              .filter((p) => p.nombre.trim() !== "" && p.precio.trim() !== "")
-              .map((p) => ({
-                nombre: p.nombre,
-                precio: parseFloat(p.precio) || 0,
-              }));
+    <View style={{ gap: 20 }}>
+      <View style={styles.fields}>
+        {campoTexto("tipoPrenda", "Tipo de prenda", "Ej: Camisa, Pantalón...")}
+        {campoTexto("marca", "Marca", "Ej: Nike, Polo...")}
+        {campoTexto("referencia", "Referencia", "Referencia única", false)}
+      </View>
 
-            const parsedValues = {
-              ...values,
-              precioAbotonar: parseFloat(values.precioAbotonar) || 0,
-              precioPulir: parseFloat(values.precioPulir) || 0,
-              precioPlanchar: parseFloat(values.precioPlanchar) || 0,
-              precioEtiquetar: parseFloat(values.precioEtiquetar) || 0,
-              precioPlaca: parseFloat(values.precioPlaca) || 0,
-              precioDoblar: parseFloat(values.precioDoblar) || 0,
-              precioEmpacar: parseFloat(values.precioEmpacar) || 0,
-              cantidadBotones: parseInt(values.cantidadBotones) || 0,
-              procesosPersonalizados: procesosPersonalizadosValidos,
-              precioTotal,
-            };
+      <Text style={styles.sectionTitle}>Procesos</Text>
+      <View style={styles.fields}>
+        <Field
+          half
+          label="Abotonar: precio por botón"
+          placeholder="0"
+          keyboardType="numeric"
+          value={values.precioAbotonar}
+          onChangeText={(t) => setFieldValue("precioAbotonar", limpiarPesos(t))}
+        />
+        <Field
+          half
+          label="Cantidad de botones"
+          placeholder="0"
+          keyboardType="numeric"
+          value={values.cantidadBotones}
+          onChangeText={(t) => setFieldValue("cantidadBotones", t.replace(/\D/g, ""))}
+        />
+      </View>
+      <ProcesosInput valores={values} onChange={setFieldValue} />
 
-            await addDoc(coleccion("prendas"), parsedValues);
-            setMensaje("Prenda guardada correctamente");
-            resetForm();
-            setPrecioTotal(0);
-            setProcesosPersonalizados([]);
-          } catch (error) {
-            console.error("Error guardando la prenda:", error);
-            setMensaje("Error al guardar la prenda");
-          } finally {
-            setVisible(true);
-            setTimeout(() => {
-              onSuccess?.();
-            }, 1500);
-          }
-        }}
+      <Text style={styles.sectionTitle}>Procesos personalizados</Text>
+      {procesos.map((proceso, index) => (
+        <ProcesoCustom
+          key={index}
+          index={index}
+          nombre={proceso.nombre}
+          precio={proceso.precio}
+          onNombre={(t) => cambiarProceso(index, "nombre", t)}
+          onPrecio={(t) => cambiarProceso(index, "precio", t)}
+          onEliminar={() => setFieldValue("procesosPersonalizados", procesos.filter((_, i) => i !== index))}
+        />
+      ))}
+      {enviado && errors.procesosPersonalizados ? <Text style={styles.error}>{String(errors.procesosPersonalizados)}</Text> : null}
+      <Button
+        mode="outlined"
+        icon="plus"
+        style={{ borderRadius: 12 }}
+        onPress={() => setFieldValue("procesosPersonalizados", [...procesos, { nombre: "", precio: "" }])}
       >
-        {({
-          handleChange,
-          handleBlur,
-          handleSubmit,
-          values,
-          errors,
-          touched,
-          setFieldValue,
-        }) => {
-          // Recalcular total
-          useEffect(() => {
-            let total = 0;
+        Agregar proceso
+      </Button>
 
-            // Abotonar
-            if (values.precioAbotonar && values.cantidadBotones) {
-              total +=
-                parseFloat(values.precioAbotonar) *
-                parseInt(values.cantidadBotones);
-            }
+      <View style={[styles.summary, styles.rowBetween]}>
+        <Text style={styles.strong}>Costo por prenda</Text>
+        <Text style={styles.moneyBig}>{pesos(sumarProcesos(values))}</Text>
+      </View>
 
-            // Procesos predeterminados
-            PROCESOS.forEach((item) => {
-              if (values[item.key as keyof typeof values]) {
-                total +=
-                  parseFloat(
-                    values[item.precio as keyof typeof values] as string
-                  ) || 0;
-              }
-            });
-
-            // Procesos personalizados
-            procesosPersonalizados.forEach((proceso) => {
-              if (proceso.precio) {
-                total += parseFloat(proceso.precio) || 0;
-              }
-            });
-
-            setPrecioTotal(total);
-          }, [values, procesosPersonalizados]);
-
-          return (
-            <View style={{ gap: 20 }}>
-              <View style={styles.fields}>
-                <Field
-                  half
-                  label="Tipo de prenda"
-                  placeholder="Ej: Camisa, Pantalón..."
-                  value={values.tipoPrenda}
-                  onChangeText={handleChange("tipoPrenda")}
-                  onBlur={handleBlur("tipoPrenda")}
-                  error={touched.tipoPrenda && errors.tipoPrenda}
-                />
-                <Field
-                  half
-                  label="Marca"
-                  placeholder="Ej: Nike, Polo..."
-                  value={values.marca}
-                  onChangeText={handleChange("marca")}
-                  onBlur={handleBlur("marca")}
-                  error={touched.marca && errors.marca}
-                />
-                <Field
-                  label="Referencia"
-                  placeholder="Referencia única"
-                  value={values.referencia}
-                  onChangeText={handleChange("referencia")}
-                  onBlur={handleBlur("referencia")}
-                  error={touched.referencia && errors.referencia}
-                />
-              </View>
-
-              <Text style={styles.sectionTitle}>Procesos</Text>
-              <View style={styles.fields}>
-                <Field
-                  half
-                  label="Abotonar: precio por botón"
-                  placeholder="0"
-                  keyboardType="numeric"
-                  value={values.precioAbotonar}
-                  onChangeText={handleChange("precioAbotonar")}
-                />
-                <Field
-                  half
-                  label="Cantidad de botones"
-                  placeholder="0"
-                  keyboardType="numeric"
-                  value={values.cantidadBotones}
-                  onChangeText={handleChange("cantidadBotones")}
-                />
-              </View>
-              <ProcesosInput valores={values} onChange={setFieldValue} />
-
-              <Text style={styles.sectionTitle}>Procesos personalizados</Text>
-              {procesosPersonalizados.map((proceso, index) => (
-                <ProcesoCustom
-                  key={proceso.id}
-                  index={index}
-                  nombre={proceso.nombre}
-                  precio={proceso.precio}
-                  onNombre={(texto) => actualizarProcesoPersonalizado(proceso.id, "nombre", texto)}
-                  onPrecio={(texto) => actualizarProcesoPersonalizado(proceso.id, "precio", texto)}
-                  onEliminar={() => eliminarProcesoPersonalizado(proceso.id)}
-                />
-              ))}
-              <Button mode="outlined" icon="plus" style={{ borderRadius: 12 }} onPress={agregarProcesoPersonalizado}>
-                Agregar proceso
-              </Button>
-
-              <View style={[styles.summary, styles.rowBetween]}>
-                <Text style={styles.strong}>Costo por prenda</Text>
-                <Text style={styles.moneyBig}>{pesos(precioTotal)}</Text>
-              </View>
-
-              <Button mode="contained" style={styles.submit} onPress={handleSubmit as any}>
-                Guardar prenda
-              </Button>
-            </View>
-          );
-        }}
-      </Formik>
-
-      <Portal>
-        <Snackbar
-          visible={visible}
-          onDismiss={() => setVisible(false)}
-          duration={3000}
-          action={{ label: "Cerrar", onPress: () => setVisible(false) }}
-        >
-          {mensaje}
-        </Snackbar>
-      </Portal>
-    </>
+      {error ? <Text style={styles.error}>{error}</Text> : null}
+      {enviado && !form.isValid ? <Text style={styles.error}>Revisa los campos marcados.</Text> : null}
+      <Button
+        mode="contained"
+        style={styles.submit}
+        loading={form.isSubmitting}
+        disabled={form.isSubmitting}
+        onPress={() => form.handleSubmit()}
+      >
+        {prenda ? "Guardar cambios" : "Guardar prenda"}
+      </Button>
+    </View>
   );
 }

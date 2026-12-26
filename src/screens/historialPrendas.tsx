@@ -1,8 +1,8 @@
 // src/screens/historialPrendas.tsx
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { Text, View } from "react-native";
 import { Button } from "react-native-paper";
-import { updateDoc, deleteDoc } from "firebase/firestore";
+import { deleteDoc } from "firebase/firestore";
 import { documento } from "../firebase/colecciones";
 import useFetchCollection from "../hooks/useFetchCollection";
 import RegistroPrendas from "./registroPrendas";
@@ -13,12 +13,9 @@ import {
   DataList,
   EmptyState,
   ERROR_CARGA,
-  Field,
   FormDialog,
   pesos,
-  ProcesoCustom,
   PROCESOS,
-  ProcesosInput,
   SearchBar,
   Stats,
 } from "../components/ui";
@@ -31,7 +28,6 @@ export default function HistorialPrendas() {
   const [prendaEditando, setPrendaEditando] = useState<any>(null);
   const [mostrarDialogoEliminar, setMostrarDialogoEliminar] = useState(false);
   const [prendaAEliminar, setPrendaAEliminar] = useState<any>(null);
-  const [precioTotalEdicion, setPrecioTotalEdicion] = useState(0);
 
   const { data: prendas, loading, error } = useFetchCollection("prendas");
 
@@ -45,81 +41,6 @@ export default function HistorialPrendas() {
       String(prenda.referencia || "").toLowerCase().includes(term)
     );
   });
-
-  // Recalcular precio total al editar
-  useEffect(() => {
-    if (!prendaEditando) return;
-
-    let total = 0;
-
-    // Abotonar
-    if (prendaEditando.precioAbotonar && prendaEditando.cantidadBotones) {
-      total += parseFloat(prendaEditando.precioAbotonar) * parseInt(prendaEditando.cantidadBotones);
-    }
-
-    // Procesos predeterminados
-    PROCESOS.forEach((item) => {
-      if (prendaEditando[item.key]) {
-        total += parseFloat(prendaEditando[item.precio]) || 0;
-      }
-    });
-
-    // Procesos personalizados
-    if (prendaEditando.procesosPersonalizados && Array.isArray(prendaEditando.procesosPersonalizados)) {
-      prendaEditando.procesosPersonalizados.forEach((proceso: any) => {
-        total += parseFloat(proceso.precio) || 0;
-      });
-    }
-
-    setPrecioTotalEdicion(total);
-  }, [prendaEditando]);
-
-  const iniciarEdicion = (prenda: any) => {
-    setPrendaEditando({
-      ...prenda,
-      precioAbotonar: String(prenda.precioAbotonar || ""),
-      cantidadBotones: String(prenda.cantidadBotones || ""),
-      precioPulir: String(prenda.precioPulir || ""),
-      precioPlanchar: String(prenda.precioPlanchar || ""),
-      precioEtiquetar: String(prenda.precioEtiquetar || ""),
-      precioPlaca: String(prenda.precioPlaca || ""),
-      precioDoblar: String(prenda.precioDoblar || ""),
-      precioEmpacar: String(prenda.precioEmpacar || ""),
-      procesosPersonalizados: prenda.procesosPersonalizados || [],
-    });
-  };
-
-  const guardarEdicion = async () => {
-    if (!prendaEditando) return;
-
-    try {
-      const { id, ...datos } = prendaEditando;
-
-      // Filtrar procesos personalizados válidos
-      const procesosValidos = prendaEditando.procesosPersonalizados.filter(
-        (p: any) => p.nombre.trim() !== "" && p.precio !== ""
-      );
-
-      const datosActualizados = {
-        ...datos,
-        precioAbotonar: parseFloat(prendaEditando.precioAbotonar) || 0,
-        precioPulir: parseFloat(prendaEditando.precioPulir) || 0,
-        precioPlanchar: parseFloat(prendaEditando.precioPlanchar) || 0,
-        precioEtiquetar: parseFloat(prendaEditando.precioEtiquetar) || 0,
-        precioPlaca: parseFloat(prendaEditando.precioPlaca) || 0,
-        precioDoblar: parseFloat(prendaEditando.precioDoblar) || 0,
-        precioEmpacar: parseFloat(prendaEditando.precioEmpacar) || 0,
-        cantidadBotones: parseInt(prendaEditando.cantidadBotones) || 0,
-        procesosPersonalizados: procesosValidos,
-        precioTotal: precioTotalEdicion,
-      };
-
-      await updateDoc(documento("prendas", id), datosActualizados);
-      setPrendaEditando(null);
-    } catch (error) {
-      console.error("Error actualizando prenda:", error);
-    }
-  };
 
   const confirmarEliminacion = (prenda: any) => {
     setPrendaAEliminar(prenda);
@@ -135,54 +56,9 @@ export default function HistorialPrendas() {
       setPrendaAEliminar(null);
     } catch (error) {
       console.error("Error eliminando prenda:", error);
+      alert("No se pudo eliminar la prenda.");
     }
   };
-
-  // Funciones para manejar procesos personalizados en edición
-  const agregarProcesoEnEdicion = () => {
-    if (!prendaEditando) return;
-
-    const nuevosProcesos = [
-      ...prendaEditando.procesosPersonalizados,
-      { nombre: "", precio: "" }
-    ];
-
-    setPrendaEditando({
-      ...prendaEditando,
-      procesosPersonalizados: nuevosProcesos
-    });
-  };
-
-  const eliminarProcesoEnEdicion = (index: number) => {
-    if (!prendaEditando) return;
-
-    const nuevosProcesos = prendaEditando.procesosPersonalizados.filter(
-      (_: any, i: number) => i !== index
-    );
-
-    setPrendaEditando({
-      ...prendaEditando,
-      procesosPersonalizados: nuevosProcesos
-    });
-  };
-
-  const actualizarProcesoEnEdicion = (index: number, campo: "nombre" | "precio", valor: string) => {
-    if (!prendaEditando) return;
-
-    const nuevosProcesos = [...prendaEditando.procesosPersonalizados];
-    nuevosProcesos[index] = {
-      ...nuevosProcesos[index],
-      [campo]: campo === "precio" ? (parseFloat(valor) || 0) : valor
-    };
-
-    setPrendaEditando({
-      ...prendaEditando,
-      procesosPersonalizados: nuevosProcesos
-    });
-  };
-
-  const editar = (campo: string, valor: any) =>
-    setPrendaEditando((actual: any) => (actual ? { ...actual, [campo]: valor } : actual));
 
   const chips = (prenda: any) => (
     <View style={styles.chips}>
@@ -195,7 +71,7 @@ export default function HistorialPrendas() {
     </View>
   );
   const acciones = (prenda: any) => (
-    <Acciones onEditar={() => iniciarEdicion(prenda)} onEliminar={() => confirmarEliminacion(prenda)} />
+    <Acciones onEditar={() => setPrendaEditando(prenda)} onEliminar={() => confirmarEliminacion(prenda)} />
   );
 
   return (
@@ -264,56 +140,8 @@ export default function HistorialPrendas() {
         <RegistroPrendas onSuccess={() => setMostrarFormulario(false)} />
       </FormDialog>
 
-      <FormDialog visible={!!prendaEditando} title="Editar prenda" onClose={() => setPrendaEditando(null)} onSave={guardarEdicion}>
-        {prendaEditando && (
-          <>
-            <View style={styles.fields}>
-              <Field half label="Tipo de prenda" value={prendaEditando.tipoPrenda} onChangeText={(t) => editar("tipoPrenda", t)} />
-              <Field half label="Marca" value={prendaEditando.marca} onChangeText={(t) => editar("marca", t)} />
-              <Field label="Referencia" value={prendaEditando.referencia} onChangeText={(t) => editar("referencia", t)} />
-            </View>
-
-            <Text style={styles.sectionTitle}>Procesos</Text>
-            <View style={styles.fields}>
-              <Field
-                half
-                label="Abotonar: precio por botón"
-                keyboardType="numeric"
-                value={prendaEditando.precioAbotonar}
-                onChangeText={(t) => editar("precioAbotonar", t)}
-              />
-              <Field
-                half
-                label="Cantidad de botones"
-                keyboardType="numeric"
-                value={prendaEditando.cantidadBotones}
-                onChangeText={(t) => editar("cantidadBotones", t)}
-              />
-            </View>
-            <ProcesosInput valores={prendaEditando} onChange={editar} />
-
-            <Text style={styles.sectionTitle}>Procesos personalizados</Text>
-            {prendaEditando.procesosPersonalizados.map((proceso: any, index: number) => (
-              <ProcesoCustom
-                key={index}
-                index={index}
-                nombre={proceso.nombre}
-                precio={String(proceso.precio)}
-                onNombre={(t) => actualizarProcesoEnEdicion(index, "nombre", t)}
-                onPrecio={(t) => actualizarProcesoEnEdicion(index, "precio", t)}
-                onEliminar={() => eliminarProcesoEnEdicion(index)}
-              />
-            ))}
-            <Button mode="outlined" icon="plus" style={{ borderRadius: 12 }} onPress={agregarProcesoEnEdicion}>
-              Agregar proceso
-            </Button>
-
-            <View style={[styles.summary, styles.rowBetween]}>
-              <Text style={styles.strong}>Costo por prenda</Text>
-              <Text style={styles.moneyBig}>{pesos(precioTotalEdicion)}</Text>
-            </View>
-          </>
-        )}
+      <FormDialog visible={!!prendaEditando} title="Editar prenda" onClose={() => setPrendaEditando(null)}>
+        {prendaEditando && <RegistroPrendas prenda={prendaEditando} onSuccess={() => setPrendaEditando(null)} />}
       </FormDialog>
 
       <ConfirmarEliminar

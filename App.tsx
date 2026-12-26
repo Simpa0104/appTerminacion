@@ -57,7 +57,7 @@ function TabNavigator() {
         tabBarActiveBackgroundColor: desktop ? colors.primarySoft : "transparent",
         tabBarInactiveTintColor: colors.textMuted,
         tabBarLabelStyle: { fontSize: desktop ? 15 : 12, fontWeight: "600" },
-        tabBarStyle: { backgroundColor: colors.card, borderColor: colors.border, ...(desktop ? { paddingTop: 24 } : { height: 60 + bottom }), ...(oculta && { display: "none" }) },
+        tabBarStyle: { backgroundColor: colors.card, borderColor: colors.border, ...(desktop ? { paddingTop: 24, minWidth: 220, width: 220 } : { height: 60 + bottom }), ...(oculta && { display: "none" }) },
       }}
     >
       <Tab.Screen name="DashBoard" component={DashBoard} options={{ title: "Inicio", tabBarIcon: icono("home-outline") }} />
