@@ -1,6 +1,6 @@
 // Prepara el aviso para enviarlo desde el WhatsApp de quien usa la app. No necesita claves.
-import { collection, getDocs, query, where } from "firebase/firestore";
-import { db } from "../firebase/firebaseConfig";
+import { getDocs, query, where } from "firebase/firestore";
+import { coleccion } from "../firebase/colecciones";
 
 /** Agrega el 57 de Colombia si el número no trae indicativo. */
 function formatearTelefono(celular: string): string {
@@ -11,7 +11,7 @@ function formatearTelefono(celular: string): string {
 /** Enlace de WhatsApp con el mensaje escrito, o null si el cliente no tiene celular. */
 export async function crearAvisoCompletado(lote: any): Promise<string | null> {
   const clientes = await getDocs(
-    query(collection(db, "clientes"), where("nombreCliente", "==", lote.cliente || ""))
+    query(coleccion("clientes"), where("nombreCliente", "==", lote.cliente || ""))
   );
   const celular = clientes.empty ? "" : String(clientes.docs[0].data().celular || "").trim();
   if (!celular) return null;

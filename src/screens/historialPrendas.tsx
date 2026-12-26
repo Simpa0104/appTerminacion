@@ -2,8 +2,8 @@
 import React, { useState, useEffect } from "react";
 import { Text, View } from "react-native";
 import { Button } from "react-native-paper";
-import { collection, doc, updateDoc, deleteDoc } from "firebase/firestore";
-import { db } from "../firebase/firebaseConfig";
+import { updateDoc, deleteDoc } from "firebase/firestore";
+import { documento } from "../firebase/colecciones";
 import useFetchCollection from "../hooks/useFetchCollection";
 import RegistroPrendas from "./registroPrendas";
 import useStyles from "../styles/useStyles";
@@ -114,7 +114,7 @@ export default function HistorialPrendas() {
         precioTotal: precioTotalEdicion,
       };
 
-      await updateDoc(doc(db, "prendas", id), datosActualizados);
+      await updateDoc(documento("prendas", id), datosActualizados);
       setPrendaEditando(null);
     } catch (error) {
       console.error("Error actualizando prenda:", error);
@@ -130,7 +130,7 @@ export default function HistorialPrendas() {
     if (!prendaAEliminar) return;
 
     try {
-      await deleteDoc(doc(db, "prendas", prendaAEliminar.id));
+      await deleteDoc(documento("prendas", prendaAEliminar.id));
       setMostrarDialogoEliminar(false);
       setPrendaAEliminar(null);
     } catch (error) {

@@ -4,8 +4,8 @@ import { Text, View } from "react-native";
 import { Formik } from "formik";
 import * as Yup from "yup";
 import { Button, Portal, Snackbar } from "react-native-paper";
-import { collection, addDoc } from "firebase/firestore";
-import { db } from "../firebase/firebaseConfig";
+import { addDoc } from "firebase/firestore";
+import { coleccion } from "../firebase/colecciones";
 import useStyles from "../styles/useStyles";
 import { Field, pesos, ProcesoCustom, PROCESOS, ProcesosInput } from "../components/ui";
 
@@ -105,7 +105,7 @@ export default function RegistroPrendas({ onSuccess }: RegistroPrendasProps) {
               precioTotal,
             };
 
-            await addDoc(collection(db, "prendas"), parsedValues);
+            await addDoc(coleccion("prendas"), parsedValues);
             setMensaje("Prenda guardada correctamente");
             resetForm();
             setPrecioTotal(0);

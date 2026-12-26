@@ -2,8 +2,8 @@
 import React, { useState } from "react";
 import { Text, View } from "react-native";
 import { Button } from "react-native-paper";
-import { deleteDoc, doc } from "firebase/firestore";
-import { db } from "../firebase/firebaseConfig";
+import { deleteDoc } from "firebase/firestore";
+import { documento } from "../firebase/colecciones";
 import useFetchCollection from "../hooks/useFetchCollection";
 import Clientes from "./clientes";
 import Layout from "../components/layout";
@@ -41,7 +41,7 @@ export default function ListaClientes() {
 
   const eliminar = async () => {
     try {
-      await deleteDoc(doc(db, "clientes", aEliminar.id));
+      await deleteDoc(documento("clientes", aEliminar.id));
       setAEliminar(null);
     } catch (err) {
       console.error("Error eliminando cliente:", err);

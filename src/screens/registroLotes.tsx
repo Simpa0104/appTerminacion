@@ -4,8 +4,8 @@ import { Text, View } from "react-native";
 import { Button } from "react-native-paper";
 import { useFormik } from "formik";
 import * as Yup from "yup";
-import { collection, addDoc, doc, updateDoc } from "firebase/firestore";
-import { db } from "../firebase/firebaseConfig";
+import { addDoc, updateDoc } from "firebase/firestore";
+import { coleccion, documento } from "../firebase/colecciones";
 import useStyles from "../styles/useStyles";
 import { colors } from "../styles/theme";
 import { DateField, EmptyState, Field, pesos, SelectField, TallasInput } from "../components/ui";
@@ -92,8 +92,8 @@ export default function RegistroLotes({ lote, onSuccess }: { lote?: Lote; onSucc
         totalLote,
       };
       try {
-        if (lote) await updateDoc(doc(db, "lotes", lote.id), datos);
-        else await addDoc(collection(db, "lotes"), { ...datos, estado: "Recibido", entregas: [], pagos: [] });
+        if (lote) await updateDoc(documento("lotes", lote.id), datos);
+        else await addDoc(coleccion("lotes"), { ...datos, estado: "Recibido", entregas: [], pagos: [] });
         onSuccess?.();
       } catch (err) {
         console.error("Error guardando el lote:", err);

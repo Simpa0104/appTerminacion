@@ -12,8 +12,17 @@ service cloud.firestore {
       ];
     }
 
+    // La cuenta de prueba solo entra a sus propias colecciones.
+    function dePrueba() {
+      return request.auth != null && request.auth.uid == 'WvOvXZFKkYO6el3D3wUimPIWCAZ2';
+    }
+
     match /clientes/{id} { allow read, write: if autorizado(); }
     match /prendas/{id} { allow read, write: if autorizado(); }
     match /lotes/{id} { allow read, write: if autorizado(); }
+
+    match /prueba_clientes/{id} { allow read, write: if dePrueba(); }
+    match /prueba_prendas/{id} { allow read, write: if dePrueba(); }
+    match /prueba_lotes/{id} { allow read, write: if dePrueba(); }
   }
 }

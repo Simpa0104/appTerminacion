@@ -1,14 +1,14 @@
 // src/hooks/useFetchCollection.ts
 import { useEffect, useState } from "react";
-import { collection, onSnapshot, query } from "firebase/firestore";
-import { db } from "../firebase/firebaseConfig";
+import { onSnapshot, query } from "firebase/firestore";
+import { coleccion } from "../firebase/colecciones";
 
 interface FirebaseDoc {
   id: string;
   [key: string]: any;
 }
 
-export default function useFetchCollection(collectionName: string) {
+export default function useFetchCollection(collectionName: "clientes" | "prendas" | "lotes") {
   const [data, setData] = useState<FirebaseDoc[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -16,7 +16,7 @@ export default function useFetchCollection(collectionName: string) {
   useEffect(() => {
     if (!collectionName) return;
 
-    const q = query(collection(db, collectionName));
+    const q = query(coleccion(collectionName));
 
     const unsubscribe = onSnapshot(
       q,
