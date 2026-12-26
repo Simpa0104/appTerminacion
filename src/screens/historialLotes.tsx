@@ -1,14 +1,17 @@
 // src/screens/historialLotes.tsx
 import React, { useState, useEffect } from "react";
 import { Text, View } from "react-native";
-import { collection, onSnapshot, doc, deleteDoc, updateDoc } from "firebase/firestore";
+import { collection, onSnapshot, doc, deleteDoc } from "firebase/firestore";
 import { db } from "../firebase/firebaseConfig";
 import useStyles from "../styles/useStyles";
-import { ConfirmarEliminar, EmptyState, ERROR_CARGA, pesos, SearchBar, Stats } from "../components/ui";
+import { ConfirmarEliminar, EmptyState, ERROR_CARGA, FormDialog, pesos, SearchBar, Stats } from "../components/ui";
 import LotesList from "../components/lotesList";
 import Layout from "../components/layout";
 import { useNavigation } from "@react-navigation/native";
 import { Lote } from "../types/lote";
+import RegistroLotes from "./registroLotes";
+import { cambiarEstado } from "../services/lotesService";
+import { porCobrar, textoEliminarLote } from "../utils/lotes";
 
 export default function HistorialLotes() {
     const styles = useStyles();
@@ -18,6 +21,7 @@ export default function HistorialLotes() {
     const [search, setSearch] = useState("");
     const [dialogoEliminar, setDialogoEliminar] = useState(false);
     const [loteAEliminar, setLoteAEliminar] = useState<Lote | null>(null);
+    const [loteEditando, setLoteEditando] = useState<Lote | null>(null);
     const navigation = useNavigation();
 
     useEffect(() => {
@@ -41,12 +45,13 @@ export default function HistorialLotes() {
         return () => unsubscribe();
     }, []);
 
-    const actualizarEstado = async (id: string, nuevoEstado: string) => {
+    const actualizarEstado = async (lote: Lote, nuevoEstado: string) => {
+        if (nuevoEstado === lote.estado) return;
         try {
-            await updateDoc(doc(db, "lotes", id), { estado: nuevoEstado });
-            setLotes((prev) => prev.map((l) => (l.id === id ? { ...l, estado: nuevoEstado } : l)));
+            await cambiarEstado(lote, nuevoEstado);
         } catch (err) {
             console.error("Error actualizando estado:", err);
+            alert("No se pudo cambiar el estado del lote.");
         }
     };
 
@@ -80,15 +85,15 @@ export default function HistorialLotes() {
         );
     });
 
-    // Calcular solo ingresos totales
-    const totalIngresoHistorial = lotes.reduce((sum, l) => sum + (Number(l.totalLote) || 0), 0);
+    const totalFacturado = lotes.reduce((sum, l) => sum + (Number(l.totalLote) || 0), 0);
 
     return (
         <Layout title="Historial" subtitle="Lotes completados">
             <Stats
                 items={[
                     { value: lotes.length, label: "Completados" },
-                    { value: pesos(totalIngresoHistorial), label: "Ingresos totales" },
+                    { value: pesos(totalFacturado), label: "Facturado" },
+                    { value: pesos(lotes.reduce((sum, l) => sum + porCobrar(l), 0)), label: "Por cobrar" },
                 ]}
             />
             <View style={styles.toolbar}>
@@ -112,14 +117,19 @@ export default function HistorialLotes() {
                 <LotesList
                     lotes={lotesFiltrados}
                     onVer={(lote) => (navigation as any).navigate("LoteDetalles", { lote })}
+                    onEditar={setLoteEditando}
                     onEliminar={confirmarEliminacion}
                     onEstado={actualizarEstado}
                 />
             )}
 
+            <FormDialog visible={!!loteEditando} title="Editar lote" onClose={() => setLoteEditando(null)}>
+                {loteEditando && <RegistroLotes lote={loteEditando} onSuccess={() => setLoteEditando(null)} />}
+            </FormDialog>
+
             <ConfirmarEliminar
                 visible={dialogoEliminar}
-                texto={`¿Seguro que quieres eliminar el lote ${loteAEliminar?.referenciaLote || ""}?`}
+                texto={textoEliminarLote(loteAEliminar)}
                 onCancel={() => setDialogoEliminar(false)}
                 onConfirm={eliminarLote}
             />

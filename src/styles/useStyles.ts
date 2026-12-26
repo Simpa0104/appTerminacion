@@ -73,9 +73,11 @@ const crearEstilos = (device: Device) => {
       borderColor: colors.border,
       padding: mobile ? 16 : 20,
     },
-    stats: { flexDirection: "row", gap: mobile ? 8 : 16 },
+    stats: { flexDirection: "row", flexWrap: "wrap", gap: mobile ? 8 : 16 },
     stat: {
-      flex: 1,
+      flexGrow: 1,
+      flexShrink: 1,
+      flexBasis: mobile ? "28%" : 120,
       minWidth: 0,
       backgroundColor: colors.card,
       borderRadius: 16,
@@ -84,6 +86,8 @@ const crearEstilos = (device: Device) => {
       paddingVertical: mobile ? 12 : 18,
       paddingHorizontal: mobile ? 12 : 20,
     },
+    // Las cifras en pesos necesitan más ancho para no cortarse.
+    statMoney: { flexBasis: mobile ? "45%" : 220 },
     statValue: { fontSize: mobile ? 22 : 30, fontWeight: "700", color: colors.primary },
     statLabel: { fontSize: mobile ? 12 : 14, color: colors.textMuted, marginTop: 2 },
     grid: { flexDirection: "row", flexWrap: "wrap", gap: 12 },

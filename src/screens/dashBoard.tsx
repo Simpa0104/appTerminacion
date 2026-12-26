@@ -2,19 +2,21 @@
 import React, { useState, useEffect } from "react";
 import { Linking, Text, View } from "react-native";
 import { Button, Dialog, Portal } from "react-native-paper";
-import { collection, onSnapshot, doc, updateDoc, deleteDoc } from "firebase/firestore";
+import { collection, onSnapshot, doc, deleteDoc } from "firebase/firestore";
 import { db } from "../firebase/firebaseConfig";
 import RegistroLotes from "./registroLotes";
 import RegistroPrendas from "./registroPrendas";
 import Clientes from "./clientes";
 import { colors } from "../styles/theme";
 import useStyles from "../styles/useStyles";
-import { ConfirmarEliminar, EmptyState, ERROR_CARGA, Field, FormDialog, SearchBar, Stats, TallasInput } from "../components/ui";
+import { ConfirmarEliminar, EmptyState, ERROR_CARGA, FormDialog, SearchBar, Stats } from "../components/ui";
 import LotesList from "../components/lotesList";
 import Layout from "../components/layout";
 import { useNavigation } from "@react-navigation/native";
 import { Lote } from "../types/lote";
 import { crearAvisoCompletado } from "../services/whatsappService";
+import { cambiarEstado } from "../services/lotesService";
+import { textoEliminarLote } from "../utils/lotes";
 
 export default function Dashboard() {
   const styles = useStyles();
@@ -48,19 +50,19 @@ export default function Dashboard() {
     return () => unsubscribe();
   }, []);
 
-  const actualizarEstado = async (id: string, nuevoEstado: string) => {
-    const loteActual = lotes.find((l) => l.id === id);
+  const actualizarEstado = async (lote: Lote, nuevoEstado: string) => {
+    if (nuevoEstado === lote.estado) return;
     try {
-      await updateDoc(doc(db, "lotes", id), { estado: nuevoEstado });
+      await cambiarEstado(lote, nuevoEstado);
     } catch (err) {
       console.error("Error actualizando estado:", err);
       alert("No se pudo cambiar el estado del lote.");
       return;
     }
 
-    if (nuevoEstado === "Completado" && loteActual) {
+    if (nuevoEstado === "Completado") {
       try {
-        setAviso({ lote: loteActual, enlace: await crearAvisoCompletado(loteActual) });
+        setAviso({ lote, enlace: await crearAvisoCompletado(lote) });
       } catch (err) {
         console.error("Error preparando el aviso:", err);
       }
@@ -83,23 +85,6 @@ export default function Dashboard() {
     setVisibleForm(null);
   };
 
-  const iniciarEdicion = (lote: Lote) => {
-    setLoteEditando(lote);
-  };
-
-  const guardarEdicion = async () => {
-    if (!loteEditando) return;
-
-    try {
-      const { id, ...datos } = loteEditando;
-      await updateDoc(doc(db, "lotes", id), datos);
-      setLotes((prev) => prev.map((l) => (l.id === id ? loteEditando : l)));
-      setLoteEditando(null);
-    } catch (error) {
-      console.error("Error actualizando lote:", error);
-    }
-  };
-
   const confirmarEliminacion = (lote: Lote) => {
     setLoteAEliminar(lote);
     setDialogoEliminar(true);
@@ -115,6 +100,7 @@ export default function Dashboard() {
       setLoteAEliminar(null);
     } catch (error) {
       console.error("Error eliminando lote:", error);
+      alert("No se pudo eliminar el lote.");
     }
   };
 
@@ -144,9 +130,6 @@ export default function Dashboard() {
       component: <Clientes onSuccess={handleCloseForm} />
     },
   };
-
-  const editar = (campo: string, valor: string) =>
-    setLoteEditando((actual) => (actual ? { ...actual, [campo]: valor } : actual));
 
   return (
     <Layout title="Lotes" subtitle="Mary Terminación">
@@ -190,7 +173,7 @@ export default function Dashboard() {
         <LotesList
           lotes={lotesFiltrados}
           onVer={(lote) => (navigation as any).navigate("LoteDetalles", { lote })}
-          onEditar={iniciarEdicion}
+          onEditar={setLoteEditando}
           onEliminar={confirmarEliminacion}
           onEstado={actualizarEstado}
         />
@@ -200,35 +183,13 @@ export default function Dashboard() {
         {visibleForm && forms[visibleForm].component}
       </FormDialog>
 
-      <FormDialog visible={!!loteEditando} title="Editar lote" onClose={() => setLoteEditando(null)} onSave={guardarEdicion}>
-        {loteEditando && (
-          <>
-            <View style={styles.fields}>
-              <Field half label="Fecha de entrada" placeholder="AAAA-MM-DD" value={loteEditando.fechaEntrada} onChangeText={(t) => editar("fechaEntrada", t)} />
-              <Field half label="Fecha de salida" placeholder="AAAA-MM-DD" value={loteEditando.fechaSalida} onChangeText={(t) => editar("fechaSalida", t)} />
-              <Field half label="Referencia del lote" value={loteEditando.referenciaLote} onChangeText={(t) => editar("referenciaLote", t)} />
-              <Field half label="Cliente" value={loteEditando.cliente} onChangeText={(t) => editar("cliente", t)} />
-              <Field half label="Tipo de prenda" value={loteEditando.tipoPrenda} onChangeText={(t) => editar("tipoPrenda", t)} />
-              <Field half label="Referencia de prenda" value={loteEditando.referenciaPrenda} onChangeText={(t) => editar("referenciaPrenda", t)} />
-              <Field label="Colores" keyboardType="numeric" value={String(loteEditando.colores || "")} onChangeText={(t) => editar("colores", t)} />
-            </View>
-
-            <Text style={styles.sectionTitle}>Cantidades por talla</Text>
-            <TallasInput valores={loteEditando} onChange={editar} />
-
-            <Text style={styles.sectionTitle}>Totales</Text>
-            <View style={styles.fields}>
-              <Field half label="Total de prendas" keyboardType="numeric" value={String(loteEditando.totalPrendas || "")} onChangeText={(t) => editar("totalPrendas", t)} />
-              <Field half label="Total del lote (COP)" keyboardType="numeric" value={String(loteEditando.totalLote || "")} onChangeText={(t) => editar("totalLote", t)} />
-              <Field label="Insumos (opcional)" multiline placeholder="Botones, hilos, etiquetas..." value={loteEditando.insumos} onChangeText={(t) => editar("insumos", t)} />
-            </View>
-          </>
-        )}
+      <FormDialog visible={!!loteEditando} title="Editar lote" onClose={() => setLoteEditando(null)}>
+        {loteEditando && <RegistroLotes lote={loteEditando} onSuccess={() => setLoteEditando(null)} />}
       </FormDialog>
 
       <ConfirmarEliminar
         visible={dialogoEliminar}
-        texto={`¿Seguro que quieres eliminar el lote ${loteAEliminar?.referenciaLote || ""}?`}
+        texto={textoEliminarLote(loteAEliminar)}
         onCancel={() => setDialogoEliminar(false)}
         onConfirm={eliminarLote}
       />

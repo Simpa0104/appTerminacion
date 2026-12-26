@@ -17,6 +17,9 @@ import DashBoard from "./src/screens/dashBoard";
 import LoteDetalles from "./src/screens/LoteDetalles";
 import HistorialPrendas from "./src/screens/historialPrendas";
 import HistorialLotes from "./src/screens/historialLotes";
+import ListaClientes from "./src/screens/listaClientes";
+import Resumen from "./src/screens/resumen";
+import { BarraProvider, useBarra } from "./src/components/barra";
 
 const Tab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
@@ -43,6 +46,7 @@ const icono = (name: React.ComponentProps<typeof MaterialCommunityIcons>["name"]
 function TabNavigator() {
   const desktop = useDevice() === "desktop";
   const { bottom } = useSafeAreaInsets();
+  const { oculta } = useBarra();
   return (
     <Tab.Navigator
       id={undefined}
@@ -53,12 +57,14 @@ function TabNavigator() {
         tabBarActiveBackgroundColor: desktop ? colors.primarySoft : "transparent",
         tabBarInactiveTintColor: colors.textMuted,
         tabBarLabelStyle: { fontSize: desktop ? 15 : 12, fontWeight: "600" },
-        tabBarStyle: { backgroundColor: colors.card, borderColor: colors.border, ...(desktop ? { paddingTop: 24 } : { height: 60 + bottom }) },
+        tabBarStyle: { backgroundColor: colors.card, borderColor: colors.border, ...(desktop ? { paddingTop: 24 } : { height: 60 + bottom }), ...(oculta && { display: "none" }) },
       }}
     >
       <Tab.Screen name="DashBoard" component={DashBoard} options={{ title: "Inicio", tabBarIcon: icono("home-outline") }} />
+      <Tab.Screen name="Clientes" component={ListaClientes} options={{ title: "Clientes", tabBarIcon: icono("account-group-outline") }} />
       <Tab.Screen name="HistorialPrendas" component={HistorialPrendas} options={{ title: "Prendas", tabBarIcon: icono("tshirt-crew-outline") }} />
       <Tab.Screen name="HistorialLotes" component={HistorialLotes} options={{ title: "Historial", tabBarIcon: icono("clipboard-check-outline") }} />
+      <Tab.Screen name="Resumen" component={Resumen} options={{ title: "Resumen", tabBarIcon: icono("chart-box-outline") }} />
     </Tab.Navigator>
   );
 }
@@ -77,12 +83,14 @@ function Contenido() {
   }
   if (!usuario) return <Login />;
   return (
-    <NavigationContainer>
-      <Stack.Navigator id={undefined} screenOptions={{ headerShown: false }}>
-        <Stack.Screen name="MainTabs" component={TabNavigator} />
-        <Stack.Screen name="LoteDetalles" component={LoteDetalles} />
-      </Stack.Navigator>
-    </NavigationContainer>
+    <BarraProvider>
+      <NavigationContainer>
+        <Stack.Navigator id={undefined} screenOptions={{ headerShown: false }}>
+          <Stack.Screen name="MainTabs" component={TabNavigator} />
+          <Stack.Screen name="LoteDetalles" component={LoteDetalles} />
+        </Stack.Navigator>
+      </NavigationContainer>
+    </BarraProvider>
   );
 }
 

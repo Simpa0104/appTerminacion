@@ -6,6 +6,7 @@ import { signOut } from "firebase/auth";
 import { auth } from "../firebase/auth";
 import { colors } from "../styles/theme";
 import useStyles from "../styles/useStyles";
+import { useBarra } from "./barra";
 
 type Props = {
   title: string;
@@ -17,13 +18,22 @@ type Props = {
 
 export default function Layout({ title, subtitle, onBack, right, children }: Props) {
   const styles = useStyles();
+  const { oculta, alternar } = useBarra();
   return (
     <SafeAreaView style={styles.screen} edges={onBack ? ["top", "left", "right", "bottom"] : ["top", "left", "right"]}>
       <View style={styles.header}>
         {onBack ? (
           <IconButton icon="arrow-left" accessibilityLabel="Volver" onPress={onBack} style={{ margin: 0 }} />
         ) : (
-          <Image source={require("../../assets/Logo.png")} style={styles.headerLogo} />
+          <>
+            <IconButton
+              icon={oculta ? "menu" : "menu-open"}
+              accessibilityLabel={oculta ? "Mostrar barra" : "Ocultar barra"}
+              onPress={alternar}
+              style={{ margin: 0, marginRight: -8 }}
+            />
+            <Image source={require("../../assets/Logo.png")} style={styles.headerLogo} />
+          </>
         )}
         <View style={styles.flex}>
           <Text style={styles.headerTitle} numberOfLines={1}>{title}</Text>

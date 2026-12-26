@@ -1,18 +1,37 @@
 // src/screens/LoteDetalles.tsx
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Platform, Text, View } from "react-native";
 import { Button, Menu } from "react-native-paper";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import useStyles from "../styles/useStyles";
 import Layout from "../components/layout";
-import { EmptyState, EstadoPill, pesos, TALLAS } from "../components/ui";
+import { Dato, EmptyState, EstadoPill, FormDialog, pesos } from "../components/ui";
+import EntregasLote from "../components/entregasLote";
+import PagosLote from "../components/pagosLote";
+import RegistroLotes from "./registroLotes";
+import { doc, onSnapshot } from "firebase/firestore";
+import { db } from "../firebase/firebaseConfig";
+import { Lote } from "../types/lote";
+import { precioUnitarioDe, sumarTallas, TALLAS } from "../utils/lotes";
 import { compartirFactura, imprimirFactura } from "../services/pdfShiftService";
 
 export default function LoteDetalles() {
   const styles = useStyles();
   const navigation = useNavigation();
   const route = useRoute();
-  const { lote }: any = route.params ?? { lote: null };
+  const [lote, setLote] = useState<(Lote & { procesos?: any[] }) | null>((route.params as any)?.lote ?? null);
+  const [editando, setEditando] = useState(false);
+  const id = lote?.id;
+
+  // Se mantiene al día con lo que se guarda aquí o en otro equipo.
+  useEffect(() => {
+    if (!id) return;
+    return onSnapshot(
+      doc(db, "lotes", id),
+      (d) => setLote(d.exists() ? ({ id: d.id, ...d.data() } as Lote) : null),
+      (err) => console.error("Error cargando el lote:", err)
+    );
+  }, [id]);
 
   const [isGenerating, setIsGenerating] = useState(false);
   const [menuVisible, setMenuVisible] = useState(false);
@@ -96,7 +115,7 @@ export default function LoteDetalles() {
                   <View style={styles.rowBetween}>
                     <Text style={styles.strong}>{color.nombreColor}</Text>
                     <Text style={styles.muted}>
-                      {TALLAS.reduce((suma, talla) => suma + (Number(color[talla]) || 0), 0)} prendas
+                      {sumarTallas(color)} prendas
                     </Text>
                   </View>
                   {tallas(color)}
@@ -109,19 +128,16 @@ export default function LoteDetalles() {
               {tallas(lote)}
             </View>
           )}
+          <EntregasLote lote={lote} />
         </View>
 
         <View style={styles.columnSide}>
           <View style={[styles.card, { gap: 14 }]}>
             <Text style={styles.sectionTitle}>Resumen</Text>
-            <View style={styles.rowBetween}>
-              <Text style={styles.muted}>Colores</Text>
-              <Text style={styles.strong}>{lote.colores || 0}</Text>
-            </View>
-            <View style={styles.rowBetween}>
-              <Text style={styles.muted}>Total de prendas</Text>
-              <Text style={styles.strong}>{lote.totalPrendas || 0}</Text>
-            </View>
+            <Dato label="Colores">{lote.colores || 0}</Dato>
+            <Dato label="Total de prendas">{lote.totalPrendas || 0}</Dato>
+            <Dato label="Precio por prenda">{pesos(precioUnitarioDe(lote))}</Dato>
+            {lote.descuento ? <Dato label="Descuento">{`-${pesos(lote.descuento)}`}</Dato> : null}
             {procesos.map((proceso, index) => (
               <View key={index} style={styles.rowBetween}>
                 <Text style={[styles.muted, styles.flex]}>
@@ -163,7 +179,12 @@ export default function LoteDetalles() {
               <Menu.Item onPress={handleGeneratePDF} title="Compartir PDF" leadingIcon="share-variant" />
               <Menu.Item onPress={handleGenerateOnly} title="Imprimir o guardar" leadingIcon="printer" />
             </Menu>
+            <Button mode="outlined" icon="pencil-outline" style={{ borderRadius: 12 }} onPress={() => setEditando(true)}>
+              Editar lote
+            </Button>
           </View>
+
+          <PagosLote lote={lote} />
 
           {lote.insumos ? (
             <View style={[styles.card, { gap: 8 }]}>
@@ -173,6 +194,10 @@ export default function LoteDetalles() {
           ) : null}
         </View>
       </View>
+
+      <FormDialog visible={editando} title="Editar lote" onClose={() => setEditando(false)}>
+        {editando && <RegistroLotes lote={lote} onSuccess={() => setEditando(false)} />}
+      </FormDialog>
     </Layout>
   );
 }
