@@ -1,151 +1,81 @@
-// src/screens/clientes.tsx
+// Formulario para crear o editar un cliente.
 import React, { useState } from "react";
-import { View } from "react-native";
-import { Button, Portal, Snackbar } from "react-native-paper";
-import { Formik } from "formik";
+import { Text, View } from "react-native";
+import { Button } from "react-native-paper";
+import { useFormik } from "formik";
 import * as Yup from "yup";
-import { collection, addDoc } from "firebase/firestore";
-import { db } from "../firebase/firebaseConfig";
 import useStyles from "../styles/useStyles";
 import { Field } from "../components/ui";
+import { DatosCliente, guardarCliente, NombreRepetido } from "../services/clientesService";
+
+const requerido = Yup.string().trim().required("Requerido");
 
 const validationSchema = Yup.object().shape({
-  nombreCliente: Yup.string().required("Requerido"),
-  empresa: Yup.string().required("Requerido"),
-  celular: Yup.string().required("Requerido"),
-  nit: Yup.string().required("Requerido"),
-  direccionEmpresa: Yup.string().required("Requerido"),
-  ciudadEmpresa: Yup.string().required("Requerido"),
+  nombreCliente: requerido,
+  empresa: requerido,
+  celular: requerido,
+  nit: requerido,
+  direccionEmpresa: requerido,
+  ciudadEmpresa: requerido,
 });
 
-interface ClientesProps {
-  onSuccess?: () => void;
-}
+const CAMPOS: { key: keyof DatosCliente; label: string; placeholder: string; keyboardType?: "phone-pad" | "numeric" }[] = [
+  { key: "nombreCliente", label: "Nombre del cliente", placeholder: "Nombre del cliente" },
+  { key: "empresa", label: "Empresa", placeholder: "Nombre de la empresa" },
+  { key: "celular", label: "Celular", placeholder: "3001234567", keyboardType: "phone-pad" },
+  { key: "nit", label: "NIT", placeholder: "900123456-7", keyboardType: "numeric" },
+  { key: "direccionEmpresa", label: "Dirección de la empresa", placeholder: "Calle 123 #45-67" },
+  { key: "ciudadEmpresa", label: "Ciudad", placeholder: "Medellín" },
+];
 
-export default function Clientes({ onSuccess }: ClientesProps) {
+export default function Clientes({ cliente, onSuccess }: { cliente?: any; onSuccess?: () => void }) {
   const styles = useStyles();
-  const [visible, setVisible] = useState(false);
-  const [mensaje, setMensaje] = useState("");
+  const [error, setError] = useState("");
+
+  const form = useFormik<DatosCliente>({
+    initialValues: Object.fromEntries(CAMPOS.map((c) => [c.key, String(cliente?.[c.key] ?? "")])) as unknown as DatosCliente,
+    validationSchema,
+    onSubmit: async (values) => {
+      setError("");
+      try {
+        await guardarCliente(values, cliente);
+        onSuccess?.();
+      } catch (err) {
+        if (err instanceof NombreRepetido) return setError(err.message);
+        console.error("Error guardando cliente:", err);
+        setError("No se pudo guardar el cliente. Revisa tu conexión.");
+      }
+    },
+  });
 
   return (
-    <>
-      <Formik
-        initialValues={{
-          nombreCliente: "",
-          empresa: "",
-          celular: "",
-          nit: "",
-          direccionEmpresa: "",
-          ciudadEmpresa: "",
-        }}
-        validationSchema={validationSchema}
-        onSubmit={async (values, { resetForm }) => {
-          try {
-            await addDoc(collection(db, "clientes"), values);
-            setMensaje("Cliente guardado correctamente");
-            resetForm();
-          } catch (error) {
-            console.error("Error guardando cliente:", error);
-            setMensaje("Error al guardar cliente");
-          } finally {
-            setVisible(true);
-
-            // Cerrar el modal después de 1.5 segundos
-            setTimeout(() => {
-              if (onSuccess) {
-                onSuccess();
-              }
-            }, 1500);
-          }
-        }}
+    <View style={{ gap: 20 }}>
+      <View style={styles.fields}>
+        {CAMPOS.map((c) => (
+          <Field
+            key={c.key}
+            half
+            label={c.label}
+            placeholder={c.placeholder}
+            keyboardType={c.keyboardType}
+            value={form.values[c.key]}
+            onChangeText={form.handleChange(c.key)}
+            onBlur={form.handleBlur(c.key)}
+            error={form.touched[c.key] && form.errors[c.key]}
+          />
+        ))}
+      </View>
+      {cliente ? <Text style={styles.muted}>Si cambias el nombre, también cambia en todos sus lotes.</Text> : null}
+      {error ? <Text style={styles.error}>{error}</Text> : null}
+      <Button
+        mode="contained"
+        style={styles.submit}
+        loading={form.isSubmitting}
+        disabled={form.isSubmitting}
+        onPress={() => form.handleSubmit()}
       >
-        {({
-          handleChange,
-          handleBlur,
-          handleSubmit,
-          values,
-          errors,
-          touched,
-        }) => (
-          <View style={{ gap: 20 }}>
-            <View style={styles.fields}>
-              <Field
-                half
-                label="Nombre del cliente"
-                placeholder="Nombre del cliente"
-                value={values.nombreCliente}
-                onChangeText={handleChange("nombreCliente")}
-                onBlur={handleBlur("nombreCliente")}
-                error={touched.nombreCliente && errors.nombreCliente}
-              />
-              <Field
-                half
-                label="Empresa"
-                placeholder="Nombre de la empresa"
-                value={values.empresa}
-                onChangeText={handleChange("empresa")}
-                onBlur={handleBlur("empresa")}
-                error={touched.empresa && errors.empresa}
-              />
-              <Field
-                half
-                label="Celular"
-                placeholder="3001234567"
-                keyboardType="phone-pad"
-                value={values.celular}
-                onChangeText={handleChange("celular")}
-                onBlur={handleBlur("celular")}
-                error={touched.celular && errors.celular}
-              />
-              <Field
-                half
-                label="NIT"
-                placeholder="900123456-7"
-                keyboardType="numeric"
-                value={values.nit}
-                onChangeText={handleChange("nit")}
-                onBlur={handleBlur("nit")}
-                error={touched.nit && errors.nit}
-              />
-              <Field
-                half
-                label="Dirección de la empresa"
-                placeholder="Calle 123 #45-67"
-                value={values.direccionEmpresa}
-                onChangeText={handleChange("direccionEmpresa")}
-                onBlur={handleBlur("direccionEmpresa")}
-                error={touched.direccionEmpresa && errors.direccionEmpresa}
-              />
-              <Field
-                half
-                label="Ciudad"
-                placeholder="Medellín"
-                value={values.ciudadEmpresa}
-                onChangeText={handleChange("ciudadEmpresa")}
-                onBlur={handleBlur("ciudadEmpresa")}
-                error={touched.ciudadEmpresa && errors.ciudadEmpresa}
-              />
-            </View>
-            <Button mode="contained" style={styles.submit} onPress={handleSubmit as any}>
-              Guardar cliente
-            </Button>
-          </View>
-        )}
-      </Formik>
-
-      <Portal>
-        <Snackbar
-          visible={visible}
-          onDismiss={() => setVisible(false)}
-          duration={3000}
-          action={{
-            label: "Cerrar",
-            onPress: () => setVisible(false)
-          }}
-        >
-          {mensaje}
-        </Snackbar>
-      </Portal>
-    </>
+        {cliente ? "Guardar cambios" : "Guardar cliente"}
+      </Button>
+    </View>
   );
 }

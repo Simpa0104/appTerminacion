@@ -3,12 +3,21 @@ import { Platform } from "react-native";
 import * as FileSystem from "expo-file-system/legacy";
 import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
+import { Lote } from "../types/lote";
+import { entregasDe, pagosDe, precioUnitarioDe } from "../utils/lotes";
 
 /** Evita que lo escrito en el lote se interprete como código HTML. */
 const texto = (valor: unknown) =>
   String(valor || "N/A").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-function crearHTML(lote: any): string {
+const plata = (valor: number) => `$${valor.toLocaleString("es-CO")}`;
+
+const fila = (nombre: string, valor: string) => `<div class="cost-row"><span>${nombre}</span><span>${valor}</span></div>`;
+
+function crearHTML(lote: Lote & { procesos?: any[] }): string {
+  const precio = precioUnitarioDe(lote);
+  const { segundas } = entregasDe(lote);
+  const { abonado, saldo } = pagosDe(lote);
   const subtotalProcesos: number = (lote.procesos || []).reduce(
     (suma: number, p: any) => suma + (Number(p.costo) || 0),
     0
@@ -104,12 +113,16 @@ function crearHTML(lote: any): string {
         <span><strong>${Number(lote.totalPrendas) || 0} unidades</strong></span>
       </div>
       ${subtotalProcesos > 0 ? `<div class="cost-row"><span>Subtotal Procesos</span><span>$${subtotalProcesos.toLocaleString('es-CO')}</span></div>` : ''}
+      ${segundas ? fila("Prendas de segunda", `${segundas} unidades`) : ""}
+      ${lote.precioUnitario ? fila("Precio por prenda", plata(precio)) : ""}
+      ${lote.descuento ? fila("Descuento", `-${plata(lote.descuento)}`) : ""}
       <div class="cost-total">
         <div class="cost-row">
           <span class="cost-label">TOTAL</span>
           <span class="cost-value">$${(Number(lote.totalLote) || 0).toLocaleString('es-CO')}</span>
         </div>
       </div>
+      ${abonado ? fila("Abonado", plata(abonado)) + (saldo > 0 ? fila("<strong>Saldo por pagar</strong>", `<strong>${plata(saldo)}</strong>`) : fila("Estado del pago", "Pagado")) : ""}
     </div>
 
     <div class="footer">

@@ -3,6 +3,8 @@ import { Text, View } from "react-native";
 import { Button } from "react-native-paper";
 import { Lote } from "../types/lote";
 import useStyles from "../styles/useStyles";
+import { colors } from "../styles/theme";
+import { entregasDe, num, pagosDe, porCobrar } from "../utils/lotes";
 import { Acciones, DataList, EstadoMenu, pesos } from "./ui";
 
 type Props = {
@@ -10,12 +12,22 @@ type Props = {
   onVer: (lote: Lote) => void;
   onEditar?: (lote: Lote) => void;
   onEliminar: (lote: Lote) => void;
-  onEstado: (id: string, estado: string) => void;
+  onEstado: (lote: Lote, estado: string) => void;
 };
 
 export default function LotesList({ lotes, onVer, onEditar, onEliminar, onEstado }: Props) {
   const styles = useStyles();
-  const estado = (l: Lote) => <EstadoMenu estado={l.estado} onChange={(e) => onEstado(l.id, e)} />;
+  const estado = (l: Lote) => <EstadoMenu estado={l.estado} onChange={(e) => onEstado(l, e)} />;
+  const cobro = (l: Lote) => {
+    if (porCobrar(l)) return <Text style={[styles.muted, { color: colors.error }]}>Debe {pesos(porCobrar(l))}</Text>;
+    const { abonado, saldo } = pagosDe(l);
+    if (!abonado) return null;
+    return <Text style={styles.muted}>{saldo > 0 ? `Abonó ${pesos(abonado)}` : "Pagado"}</Text>;
+  };
+  const entrega = (l: Lote) => {
+    const { entregadas } = entregasDe(l);
+    return entregadas ? `Entregadas ${entregadas} de ${num(l.totalPrendas)}` : "";
+  };
 
   return (
     <DataList
@@ -25,8 +37,17 @@ export default function LotesList({ lotes, onVer, onEditar, onEliminar, onEstado
         { title: "Cliente", flex: 1.7, render: (l) => l.cliente || "Sin cliente" },
         { title: "Salida", flex: 1.1, render: (l) => l.fechaSalida || "Sin fecha" },
         { title: "Prenda", flex: 1, render: (l) => l.tipoPrenda || "Sin tipo" },
-        { title: "Cantidad", flex: 0.8, render: (l) => l.totalPrendas || 0 },
-        { title: "Total", flex: 1.1, render: (l) => <Text style={styles.money}>{pesos(l.totalLote)}</Text> },
+        {
+          title: "Cantidad",
+          flex: 1.1,
+          render: (l) => (
+            <View>
+              <Text style={styles.body}>{l.totalPrendas || 0}</Text>
+              {entrega(l) ? <Text style={styles.muted}>{entrega(l)}</Text> : null}
+            </View>
+          ),
+        },
+        { title: "Total", flex: 1.2, render: (l) => <View><Text style={styles.money}>{pesos(l.totalLote)}</Text>{cobro(l)}</View> },
         { title: "Estado", flex: 1.4, render: estado },
         {
           title: "Acciones",
@@ -44,10 +65,14 @@ export default function LotesList({ lotes, onVer, onEditar, onEliminar, onEstado
             <Text style={styles.body} numberOfLines={1}>{l.cliente || "Sin cliente"}</Text>
             <Text style={styles.muted}>{l.tipoPrenda || "Sin tipo"} · {l.totalPrendas || 0} prendas</Text>
             <Text style={styles.muted}>Salida: {l.fechaSalida || "sin fecha"}</Text>
+            {entrega(l) ? <Text style={styles.muted}>{entrega(l)}</Text> : null}
           </View>
           <View style={styles.divider} />
           <View style={styles.rowBetween}>
-            <Text style={styles.money}>{pesos(l.totalLote)}</Text>
+            <View style={styles.flex}>
+              <Text style={styles.money}>{pesos(l.totalLote)}</Text>
+              {cobro(l)}
+            </View>
             <View style={{ flexDirection: "row", alignItems: "center" }}>
               <Button compact onPress={() => onVer(l)}>Ver</Button>
               <Acciones onEditar={onEditar && (() => onEditar(l))} onEliminar={() => onEliminar(l)} />

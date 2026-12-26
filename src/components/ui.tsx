@@ -19,8 +19,8 @@ import DateTimePicker from "@react-native-community/datetimepicker";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import useStyles, { useDevice } from "../styles/useStyles";
 import { colors, estadoColors } from "../styles/theme";
-
-export const TALLAS = ["xs", "s", "m", "l", "xl"] as const;
+import { aTexto, esFecha, hoy } from "../utils/fechas";
+import { TALLAS } from "../utils/lotes";
 
 /** Aviso cuando Firebase rechaza la lectura o falla. */
 export const ERROR_CARGA = "No se pudieron cargar los datos. Revisa tu conexión y que tu cuenta tenga permiso.";
@@ -49,7 +49,7 @@ export function Stats({ items }: { items: { value: string | number; label: strin
   return (
     <View style={styles.stats}>
       {items.map((item) => (
-        <View key={item.label} style={styles.stat}>
+        <View key={item.label} style={[styles.stat, String(item.value).startsWith("$") && styles.statMoney]}>
           <Text style={styles.statValue} numberOfLines={1} adjustsFontSizeToFit>{item.value}</Text>
           <Text style={styles.statLabel} numberOfLines={1}>{item.label}</Text>
         </View>
@@ -152,6 +152,17 @@ export function EstadoMenu({ estado, onChange }: { estado?: string; onChange: (e
   );
 }
 
+/** Línea con un nombre a la izquierda y su valor a la derecha. */
+export function Dato({ label, children, fuerte }: { label: string; children: React.ReactNode; fuerte?: boolean }) {
+  const styles = useStyles();
+  return (
+    <View style={styles.rowBetween}>
+      <Text style={[fuerte ? styles.strong : styles.muted, styles.flex]}>{label}</Text>
+      {typeof children === "string" || typeof children === "number" ? <Text style={styles.strong}>{children}</Text> : children}
+    </View>
+  );
+}
+
 export function Acciones({ onVer, onEditar, onEliminar }: { onVer?: () => void; onEditar?: () => void; onEliminar: () => void }) {
   const margin = { margin: 0 };
   return (
@@ -182,7 +193,7 @@ export function ConfirmarEliminar({ visible, texto, onCancel, onConfirm }: { vis
 }
 
 /** Pantalla completa en celular; ventana centrada en tablet y computador. */
-export function FormDialog({ visible, title, onClose, onSave, children }: { visible: boolean; title: string; onClose: () => void; onSave?: () => void; children: React.ReactNode }) {
+export function FormDialog({ visible, title, onClose, onSave, guardando, children }: { visible: boolean; title: string; onClose: () => void; onSave?: () => void; guardando?: boolean; children: React.ReactNode }) {
   const styles = useStyles();
   const mobile = useDevice() === "mobile";
   const insets = useSafeAreaInsets();
@@ -215,7 +226,7 @@ export function FormDialog({ visible, title, onClose, onSave, children }: { visi
           {onSave ? (
             <View style={styles.dialogFooter}>
               <Button mode="outlined" style={styles.dialogButton} onPress={onClose}>Cancelar</Button>
-              <Button mode="contained" style={styles.dialogButton} onPress={onSave}>Guardar cambios</Button>
+              <Button mode="contained" style={styles.dialogButton} loading={guardando} disabled={guardando} onPress={onSave}>Guardar cambios</Button>
             </View>
           ) : null}
         </View>
@@ -252,12 +263,6 @@ export function Field({ label, error, half, multiline, ...input }: TextInputProp
   );
 }
 
-const aTexto = (d: Date) =>
-  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-
-/** Fecha de hoy en hora local, como YYYY-MM-DD. */
-export const hoy = () => aTexto(new Date());
-
 export function DateField({ label, value, onChange, half }: { label: string; value: string; onChange: (fecha: string) => void; half?: boolean }) {
   const styles = useStyles();
   const [visible, setVisible] = useState(false);
@@ -287,7 +292,7 @@ export function DateField({ label, value, onChange, half }: { label: string; val
       </TouchableOpacity>
       {visible ? (
         <DateTimePicker
-          value={new Date(`${value}T12:00:00`)}
+          value={new Date(`${esFecha(value) ? value : hoy()}T12:00:00`)}
           mode="date"
           onChange={(event, fecha) => {
             setVisible(false);
@@ -369,7 +374,7 @@ export function TallasInput({ valores, onChange }: { valores: any; onChange: (ta
             placeholderTextColor={colors.textMuted}
             accessibilityLabel={`Talla ${talla.toUpperCase()}`}
             value={String(valores[talla] || "")}
-            onChangeText={(texto) => onChange(talla, texto)}
+            onChangeText={(texto) => onChange(talla, texto.replace(/\D/g, ""))}
           />
         </View>
       ))}
