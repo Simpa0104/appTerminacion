@@ -1,4 +1,5 @@
-import { addDoc, collection, doc, getDocs, writeBatch } from "firebase/firestore";
+import { addDoc, getDocs, writeBatch } from "firebase/firestore";
+import { coleccion, documento } from "../firebase/colecciones";
 import { db } from "../firebase/firebaseConfig";
 
 export interface DatosCliente {
@@ -25,19 +26,19 @@ export async function guardarCliente(datos: DatosCliente, actual?: { id: string;
   const cambiaNombre = !actual || actual.nombreCliente !== nombre;
 
   if (cambiaNombre) {
-    const clientes = await getDocs(collection(db, "clientes"));
+    const clientes = await getDocs(coleccion("clientes"));
     if (clientes.docs.some((d) => d.id !== actual?.id && igualar(d.data().nombreCliente) === igualar(nombre))) {
       throw new NombreRepetido("Ya hay un cliente con ese nombre. Escribe uno distinto.");
     }
   }
 
   if (!actual) {
-    await addDoc(collection(db, "clientes"), nuevos);
+    await addDoc(coleccion("clientes"), nuevos);
     return;
   }
 
   const lotes = cambiaNombre && actual.nombreCliente
-    ? (await getDocs(collection(db, "lotes"))).docs.filter((d) => d.data().cliente === actual.nombreCliente)
+    ? (await getDocs(coleccion("lotes"))).docs.filter((d) => d.data().cliente === actual.nombreCliente)
     : [];
   // Firestore acepta hasta 500 cambios juntos. El cliente va en el último grupo:
   // si algo falla antes, conserva su nombre y se puede repetir.
@@ -45,8 +46,8 @@ export async function guardarCliente(datos: DatosCliente, actual?: { id: string;
     const grupo = lotes.slice(i, i + 499);
     const ultimo = i + 499 >= lotes.length;
     const batch = writeBatch(db);
-    grupo.forEach((d) => batch.update(doc(db, "lotes", d.id), { cliente: nombre }));
-    if (ultimo) batch.update(doc(db, "clientes", actual.id), { ...nuevos });
+    grupo.forEach((d) => batch.update(documento("lotes", d.id), { cliente: nombre }));
+    if (ultimo) batch.update(documento("clientes", actual.id), { ...nuevos });
     await batch.commit();
     if (ultimo) return;
   }

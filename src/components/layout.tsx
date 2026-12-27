@@ -4,6 +4,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { IconButton } from "react-native-paper";
 import { signOut } from "firebase/auth";
 import { auth } from "../firebase/auth";
+import { esCuentaDePrueba } from "../firebase/colecciones";
 import { colors } from "../styles/theme";
 import useStyles from "../styles/useStyles";
 import { useBarra } from "./barra";
@@ -37,6 +38,7 @@ export default function Layout({ title, subtitle, onBack, right, children }: Pro
         )}
         <View style={styles.flex}>
           <Text style={styles.headerTitle} numberOfLines={1}>{title}</Text>
+          {esCuentaDePrueba() ? <Text style={[styles.headerSubtitle, { color: colors.error }]}>Cuenta de prueba</Text> : null}
           {subtitle ? <Text style={styles.headerSubtitle} numberOfLines={1}>{subtitle}</Text> : null}
         </View>
         {right}

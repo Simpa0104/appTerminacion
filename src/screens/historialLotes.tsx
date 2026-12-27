@@ -1,8 +1,8 @@
 // src/screens/historialLotes.tsx
 import React, { useState, useEffect } from "react";
 import { Text, View } from "react-native";
-import { collection, onSnapshot, doc, deleteDoc } from "firebase/firestore";
-import { db } from "../firebase/firebaseConfig";
+import { onSnapshot, deleteDoc } from "firebase/firestore";
+import { coleccion, documento } from "../firebase/colecciones";
 import useStyles from "../styles/useStyles";
 import { ConfirmarEliminar, EmptyState, ERROR_CARGA, FormDialog, pesos, SearchBar, Stats } from "../components/ui";
 import LotesList from "../components/lotesList";
@@ -25,7 +25,7 @@ export default function HistorialLotes() {
     const navigation = useNavigation();
 
     useEffect(() => {
-        const unsubscribe = onSnapshot(collection(db, "lotes"), (snapshot) => {
+        const unsubscribe = onSnapshot(coleccion("lotes"), (snapshot) => {
             const lotesData = snapshot.docs.map((d) => ({ id: d.id, ...d.data() } as Lote));
             // Filtrar solo los lotes COMPLETADOS
             const lotesCompletados = lotesData.filter(l => l.estado === "Completado");
@@ -64,7 +64,7 @@ export default function HistorialLotes() {
         if (!loteAEliminar) return;
 
         try {
-            await deleteDoc(doc(db, "lotes", loteAEliminar.id));
+            await deleteDoc(documento("lotes", loteAEliminar.id));
             setLotes((prev) => prev.filter(l => l.id !== loteAEliminar.id));
             setDialogoEliminar(false);
             setLoteAEliminar(null);

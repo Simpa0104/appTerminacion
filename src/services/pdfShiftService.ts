@@ -122,7 +122,7 @@ function crearHTML(lote: Lote & { procesos?: any[] }): string {
           <span class="cost-value">$${(Number(lote.totalLote) || 0).toLocaleString('es-CO')}</span>
         </div>
       </div>
-      ${abonado ? fila("Abonado", plata(abonado)) + (saldo > 0 ? fila("<strong>Saldo por pagar</strong>", `<strong>${plata(saldo)}</strong>`) : fila("Estado del pago", "Pagado")) : ""}
+      ${abonado ? fila("Abonado", plata(abonado)) + (saldo > 0 ? fila("<strong>Saldo por pagar</strong>", `<strong>${plata(saldo)}</strong>`) : saldo < 0 ? fila("<strong>Saldo a favor</strong>", `<strong>${plata(-saldo)}</strong>`) : fila("Estado del pago", "Pagado")) : ""}
     </div>
 
     <div class="footer">

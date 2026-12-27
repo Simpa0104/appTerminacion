@@ -12,15 +12,16 @@ import {
   TextInput,
   TextInputProps,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { ActivityIndicator, Button, Dialog, Icon, IconButton, Menu, Portal } from "react-native-paper";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import useStyles, { useDevice } from "../styles/useStyles";
-import { colors, estadoColors } from "../styles/theme";
+import { breakpoints, colors, estadoColors } from "../styles/theme";
 import { aTexto, esFecha, hoy } from "../utils/fechas";
-import { TALLAS } from "../utils/lotes";
+import { limpiarPesos, TALLAS } from "../utils/lotes";
 
 /** Aviso cuando Firebase rechaza la lectura o falla. */
 export const ERROR_CARGA = "No se pudieron cargar los datos. Revisa tu conexión y que tu cuenta tenga permiso.";
@@ -71,10 +72,10 @@ export function EmptyState({ loading, text, children }: { loading?: boolean; tex
 
 export type Columna<T> = { title: string; flex: number; render: (item: T) => React.ReactNode };
 
-/** Tabla a lo ancho en computador; tarjetas en celular y tablet. */
+/** Tabla en pantallas anchas; tarjetas en las demás. */
 export function DataList<T extends { id: string }>({ items, columns, renderCard }: { items: T[]; columns: Columna<T>[]; renderCard: (item: T) => React.ReactNode }) {
   const styles = useStyles();
-  if (useDevice() !== "desktop") {
+  if (useWindowDimensions().width < breakpoints.table) {
     return (
       <View style={styles.grid}>
         {items.map((item) => (
@@ -417,7 +418,7 @@ export function ProcesosInput({ valores, onChange }: { valores: any; onChange: (
               placeholderTextColor={colors.textMuted}
               accessibilityLabel={`Precio de ${p.label}`}
               value={String(valores[p.precio] ?? "")}
-              onChangeText={(texto) => onChange(p.precio, texto)}
+              onChangeText={(texto) => onChange(p.precio, limpiarPesos(texto))}
             />
           ) : null}
         </View>
@@ -444,7 +445,7 @@ export function ProcesoCustom({ index, nombre, precio, onNombre, onPrecio, onEli
       </View>
       <View style={styles.fields}>
         <Field half label="Nombre del proceso" placeholder="Ej: Bordado, Estampado..." value={nombre} onChangeText={onNombre} />
-        <Field half label="Precio del proceso" placeholder="0" keyboardType="numeric" value={precio} onChangeText={onPrecio} />
+        <Field half label="Precio del proceso" placeholder="0" keyboardType="numeric" value={precio} onChangeText={(t) => onPrecio(limpiarPesos(t))} />
       </View>
     </View>
   );

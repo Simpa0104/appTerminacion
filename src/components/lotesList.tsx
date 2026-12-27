@@ -22,7 +22,8 @@ export default function LotesList({ lotes, onVer, onEditar, onEliminar, onEstado
     if (porCobrar(l)) return <Text style={[styles.muted, { color: colors.error }]}>Debe {pesos(porCobrar(l))}</Text>;
     const { abonado, saldo } = pagosDe(l);
     if (!abonado) return null;
-    return <Text style={styles.muted}>{saldo > 0 ? `Abonó ${pesos(abonado)}` : "Pagado"}</Text>;
+    const texto = saldo > 0 ? `Abonó ${pesos(abonado)}` : saldo < 0 ? `A favor ${pesos(-saldo)}` : "Pagado";
+    return <Text style={styles.muted}>{texto}</Text>;
   };
   const entrega = (l: Lote) => {
     const { entregadas } = entregasDe(l);

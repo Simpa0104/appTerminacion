@@ -9,8 +9,8 @@ import { Dato, EmptyState, EstadoPill, FormDialog, pesos } from "../components/u
 import EntregasLote from "../components/entregasLote";
 import PagosLote from "../components/pagosLote";
 import RegistroLotes from "./registroLotes";
-import { doc, onSnapshot } from "firebase/firestore";
-import { db } from "../firebase/firebaseConfig";
+import { onSnapshot } from "firebase/firestore";
+import { documento } from "../firebase/colecciones";
 import { Lote } from "../types/lote";
 import { precioUnitarioDe, sumarTallas, TALLAS } from "../utils/lotes";
 import { compartirFactura, imprimirFactura } from "../services/pdfShiftService";
@@ -27,7 +27,7 @@ export default function LoteDetalles() {
   useEffect(() => {
     if (!id) return;
     return onSnapshot(
-      doc(db, "lotes", id),
+      documento("lotes", id),
       (d) => setLote(d.exists() ? ({ id: d.id, ...d.data() } as Lote) : null),
       (err) => console.error("Error cargando el lote:", err)
     );

@@ -1,10 +1,10 @@
 // Cambios sobre un lote. Las entregas y los pagos se guardan dentro del mismo lote.
-import { arrayRemove, arrayUnion, doc, updateDoc } from "firebase/firestore";
-import { db } from "../firebase/firebaseConfig";
+import { arrayRemove, arrayUnion, updateDoc } from "firebase/firestore";
+import { documento } from "../firebase/colecciones";
 import { Entrega, Lote, Pago } from "../types/lote";
 import { hoy } from "../utils/fechas";
 
-const ref = (id: string) => doc(db, "lotes", id);
+const ref = (id: string) => documento("lotes", id);
 
 const nuevoId = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 

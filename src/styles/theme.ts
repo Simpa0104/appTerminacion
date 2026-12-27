@@ -19,4 +19,4 @@ export const estadoColors: Record<string, { bg: string; text: string }> = {
   Completado: { bg: "#DFEFE3", text: "#2C6540" },
 };
 
-export const breakpoints = { tablet: 700, desktop: 1024 };
+export const breakpoints = { tablet: 700, desktop: 1024, table: 1200 };
