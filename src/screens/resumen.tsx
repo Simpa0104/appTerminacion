@@ -5,6 +5,8 @@ import { IconButton } from "react-native-paper";
 import useFetchCollection from "../hooks/useFetchCollection";
 import Layout from "../components/layout";
 import { DataList, Dato, EmptyState, ERROR_CARGA, pesos, Stats } from "../components/ui";
+import { ServicioFiltro } from "../components/servicios";
+import { esDelServicio, FiltroServicio } from "../utils/servicios";
 import useStyles from "../styles/useStyles";
 import { Lote } from "../types/lote";
 import { hoy, moverMes, nombreMes } from "../utils/fechas";
@@ -31,7 +33,8 @@ export default function Resumen() {
   const esteMes = hoy().slice(0, 7);
   const [mes, setMes] = useState(esteMes);
   const { data, loading, error } = useFetchCollection("lotes");
-  const lotes = data as Lote[];
+  const [servicio, setServicio] = useState<FiltroServicio>("Todos");
+  const lotes = (data as Lote[]).filter((l) => esDelServicio(l, servicio));
 
   if (loading || error) {
     return (
@@ -70,6 +73,8 @@ export default function Resumen() {
         <Text style={styles.cardTitle}>{nombreMes(mes)}</Text>
         <IconButton icon="chevron-right" accessibilityLabel="Mes siguiente" disabled={mes >= esteMes} onPress={() => setMes(moverMes(mes, 1))} />
       </View>
+
+      <ServicioFiltro value={servicio} onChange={setServicio} />
 
       <Stats items={cifrasPlata} />
       <Stats items={cifrasLotes} />

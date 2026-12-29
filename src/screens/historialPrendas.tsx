@@ -15,11 +15,12 @@ import {
   ERROR_CARGA,
   FormDialog,
   pesos,
-  PROCESOS,
   SearchBar,
   Stats,
 } from "../components/ui";
 import Layout from "../components/layout";
+import { ProcesosChips, ServicioFiltro } from "../components/servicios";
+import { esDelServicio, FiltroServicio, procesosDe, servicioDe } from "../utils/servicios";
 
 export default function HistorialPrendas() {
   const styles = useStyles();
@@ -29,7 +30,10 @@ export default function HistorialPrendas() {
   const [mostrarDialogoEliminar, setMostrarDialogoEliminar] = useState(false);
   const [prendaAEliminar, setPrendaAEliminar] = useState<any>(null);
 
-  const { data: prendas, loading, error } = useFetchCollection("prendas");
+  const [servicio, setServicio] = useState<FiltroServicio>("Todos");
+
+  const { data, loading, error } = useFetchCollection("prendas");
+  const prendas = data.filter((p) => esDelServicio(p, servicio));
 
   // Filtrar prendas
   const term = search.trim().toLowerCase();
@@ -61,14 +65,7 @@ export default function HistorialPrendas() {
   };
 
   const chips = (prenda: any) => (
-    <View style={styles.chips}>
-      {PROCESOS.filter((p) => prenda[p.key]).map((p) => (
-        <Text key={p.key} style={styles.chip}>{p.label}</Text>
-      ))}
-      {(prenda.procesosPersonalizados || []).map((proceso: any, idx: number) => (
-        <Text key={idx} style={styles.chip}>{proceso.nombre}</Text>
-      ))}
-    </View>
+    <ProcesosChips procesos={procesosDe(prenda)} />
   );
   const acciones = (prenda: any) => (
     <Acciones onEditar={() => setPrendaEditando(prenda)} onEliminar={() => confirmarEliminacion(prenda)} />
@@ -82,6 +79,8 @@ export default function HistorialPrendas() {
         </Button>
         <SearchBar placeholder="Buscar tipo, marca o referencia" value={search} onChangeText={setSearch} />
       </View>
+
+      <ServicioFiltro value={servicio} onChange={setServicio} />
 
       <Stats
         items={[
@@ -111,7 +110,7 @@ export default function HistorialPrendas() {
             { title: "Referencia", flex: 1.1, render: (p) => <Text style={styles.strong}>{p.referencia}</Text> },
             { title: "Tipo", flex: 1, render: (p) => p.tipoPrenda },
             { title: "Marca", flex: 1, render: (p) => p.marca },
-            { title: "Botones", flex: 0.7, render: (p) => p.cantidadBotones || 0 },
+            { title: "Servicio", flex: 1, render: servicioDe },
             { title: "Procesos", flex: 2.6, render: chips },
             { title: "Precio", flex: 1, render: (p) => <Text style={styles.money}>{pesos(p.precioTotal)}</Text> },
             { title: "Acciones", flex: 1, render: acciones },
@@ -122,7 +121,7 @@ export default function HistorialPrendas() {
                 <View style={styles.flex}>
                   <Text style={styles.cardTitle} numberOfLines={1}>{p.referencia}</Text>
                   <Text style={styles.muted}>
-                    {p.tipoPrenda} · {p.marca} · {p.cantidadBotones || 0} botones
+                    {p.tipoPrenda} · {p.marca} · {servicioDe(p)}
                   </Text>
                 </View>
                 <Text style={styles.money}>{pesos(p.precioTotal)}</Text>
@@ -137,7 +136,7 @@ export default function HistorialPrendas() {
       )}
 
       <FormDialog visible={mostrarFormulario} title="Nueva prenda" onClose={() => setMostrarFormulario(false)}>
-        <RegistroPrendas onSuccess={() => setMostrarFormulario(false)} />
+        <RegistroPrendas servicio={servicio === "Todos" ? undefined : servicio} onSuccess={() => setMostrarFormulario(false)} />
       </FormDialog>
 
       <FormDialog visible={!!prendaEditando} title="Editar prenda" onClose={() => setPrendaEditando(null)}>

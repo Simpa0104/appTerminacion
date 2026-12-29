@@ -5,6 +5,7 @@ import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
 import { Lote } from "../types/lote";
 import { entregasDe, pagosDe, precioUnitarioDe } from "../utils/lotes";
+import { servicioDe } from "../utils/servicios";
 
 /** Evita que lo escrito en el lote se interprete como código HTML. */
 const texto = (valor: unknown) =>
@@ -108,6 +109,7 @@ function crearHTML(lote: Lote & { procesos?: any[] }): string {
     ` : ''}
 
     <div class="cost-summary">
+      ${fila("Servicio", servicioDe(lote))}
       <div class="cost-row">
         <span>Cantidad de Prendas</span>
         <span><strong>${Number(lote.totalPrendas) || 0} unidades</strong></span>

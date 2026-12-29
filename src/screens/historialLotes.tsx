@@ -7,6 +7,8 @@ import useStyles from "../styles/useStyles";
 import { ConfirmarEliminar, EmptyState, ERROR_CARGA, FormDialog, pesos, SearchBar, Stats } from "../components/ui";
 import LotesList from "../components/lotesList";
 import Layout from "../components/layout";
+import { ServicioFiltro } from "../components/servicios";
+import { esDelServicio, FiltroServicio } from "../utils/servicios";
 import { useNavigation } from "@react-navigation/native";
 import { Lote } from "../types/lote";
 import RegistroLotes from "./registroLotes";
@@ -15,7 +17,8 @@ import { porCobrar, textoEliminarLote } from "../utils/lotes";
 
 export default function HistorialLotes() {
     const styles = useStyles();
-    const [lotes, setLotes] = useState<Lote[]>([]);
+    const [todos, setLotes] = useState<Lote[]>([]);
+    const [servicio, setServicio] = useState<FiltroServicio>("Todos");
     const [loading, setLoading] = useState(true);
     const [errorCarga, setErrorCarga] = useState("");
     const [search, setSearch] = useState("");
@@ -74,6 +77,7 @@ export default function HistorialLotes() {
         }
     };
 
+    const lotes = todos.filter((l) => esDelServicio(l, servicio));
     const term = search.trim().toLowerCase();
     const lotesFiltrados = lotes.filter((lote) => {
         if (!term) return true;
@@ -89,6 +93,7 @@ export default function HistorialLotes() {
 
     return (
         <Layout title="Historial" subtitle="Lotes completados">
+            <ServicioFiltro value={servicio} onChange={setServicio} />
             <Stats
                 items={[
                     { value: lotes.length, label: "Completados" },
