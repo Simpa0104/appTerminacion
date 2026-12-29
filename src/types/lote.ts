@@ -42,6 +42,9 @@ export interface Lote {
   tipoPrenda?: string;
   totalPrendas?: number | string;
   precioUnitario?: number;
+  /** Cuánto del precio unitario es de cada servicio, en los lotes con los dos. */
+  precioConfeccion?: number;
+  precioTerminacion?: number;
   descuento?: number;
   /** Lo que se cobra: prendas por precio, menos el descuento. */
   totalLote?: number | string;

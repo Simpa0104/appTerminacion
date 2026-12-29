@@ -8,13 +8,13 @@ import { addDoc, updateDoc } from "firebase/firestore";
 import { coleccion, documento } from "../firebase/colecciones";
 import useStyles from "../styles/useStyles";
 import { colors } from "../styles/theme";
-import { DateField, EmptyState, Field, pesos, SelectField, TallasInput } from "../components/ui";
+import { Dato, DateField, EmptyState, Field, pesos, SelectField, TallasInput } from "../components/ui";
 import { ProcesosPorTipo, ServicioInput } from "../components/servicios";
 import useFetchCollection from "../hooks/useFetchCollection";
 import { CantidadColor, Lote } from "../types/lote";
 import { hoy } from "../utils/fechas";
 import { entregasDe, escribirPesos, leerPesos, limpiarPesos, num, precioUnitarioDe, sumarTallas } from "../utils/lotes";
-import { procesosDe, Servicio, servicioDe } from "../utils/servicios";
+import { estadoValido, nombreServicio, precioPara, preciosDe, procesosDe, Servicio, servicioDe, sirvePara } from "../utils/servicios";
 
 const requerido = Yup.string().trim().required("Requerido");
 
@@ -48,6 +48,8 @@ const valoresIniciales = (lote?: Lote, servicio?: Servicio) => ({
   xl: texto(lote?.xl),
   cantidadesPorColor: lote ? lote.cantidadesPorColor || [] : [colorNuevo(1)],
   precioUnitario: lote ? escribirPesos(precioUnitarioDe(lote)) : "",
+  precioConfeccion: escribirPesos(num(lote?.precioConfeccion)),
+  precioTerminacion: escribirPesos(num(lote?.precioTerminacion)),
   descuento: escribirPesos(num(lote?.descuento)),
 });
 
@@ -64,12 +66,12 @@ export default function RegistroLotes({ lote, servicio, onSuccess }: { lote?: Lo
   const entregadas = lote ? entregasDe(lote).entregadas : 0;
 
   const buscarPrenda = (v: Valores) =>
-    prendas.find((p) => servicioDe(p) === v.servicio && p.tipoPrenda === v.tipoPrenda && p.referencia === v.referenciaPrenda);
+    prendas.find((p) => sirvePara(p, v.servicio) && p.tipoPrenda === v.tipoPrenda && p.referencia === v.referenciaPrenda);
 
   /** Los de la prenda registrada. Si ya se borró, los que quedaron en el lote. */
   const procesosDelLote = (v: Valores) => {
     const registrada = v.referenciaPrenda ? buscarPrenda(v) : undefined;
-    if (registrada) return procesosDe(registrada);
+    if (registrada) return procesosDe(registrada, v.servicio);
     const esLaMisma =
       lote && servicioDe(lote) === v.servicio && lote.tipoPrenda === v.tipoPrenda && lote.referenciaPrenda === v.referenciaPrenda;
     return (esLaMisma && lote.procesosPrenda) || [];
@@ -77,8 +79,10 @@ export default function RegistroLotes({ lote, servicio, onSuccess }: { lote?: Lo
 
   const calcular = (v: Valores) => {
     const totalPrendas = porColor ? v.cantidadesPorColor.reduce((suma, c) => suma + sumarTallas(c), 0) : sumarTallas(v);
-    const bruto = totalPrendas * leerPesos(v.precioUnitario);
-    return { totalPrendas, bruto, totalLote: Math.round(bruto - leerPesos(v.descuento)) };
+    const precioUnitario =
+      v.servicio === "Ambos" ? leerPesos(v.precioConfeccion) + leerPesos(v.precioTerminacion) : leerPesos(v.precioUnitario);
+    const bruto = totalPrendas * precioUnitario;
+    return { totalPrendas, precioUnitario, bruto, totalLote: Math.round(bruto - leerPesos(v.descuento)) };
   };
 
   const form = useFormik<Valores>({
@@ -89,26 +93,32 @@ export default function RegistroLotes({ lote, servicio, onSuccess }: { lote?: Lo
       const errores: Record<string, string> = {};
       if (!totalPrendas) errores.cantidadesPorColor = "Escribe cuántas prendas trae el lote";
       else if (totalPrendas < entregadas) errores.cantidadesPorColor = `Ya se entregaron ${entregadas} prendas de este lote`;
-      if (!leerPesos(v.precioUnitario)) errores.precioUnitario = "Escribe el precio por prenda";
+      if (v.servicio === "Ambos") {
+        if (!leerPesos(v.precioConfeccion)) errores.precioConfeccion = "Escribe el precio de la confección";
+        if (!leerPesos(v.precioTerminacion)) errores.precioTerminacion = "Escribe el precio de la terminación";
+      } else if (!leerPesos(v.precioUnitario)) errores.precioUnitario = "Escribe el precio por prenda";
       if (leerPesos(v.descuento) > bruto) errores.descuento = "El descuento es mayor que el valor del lote";
       return errores;
     },
     onSubmit: async (v) => {
       setError("");
-      const { totalPrendas, totalLote } = calcular(v);
+      const { totalPrendas, precioUnitario, totalLote } = calcular(v);
+      const ambos = v.servicio === "Ambos";
       const datos = {
         ...v,
         cliente: v.cliente.trim(),
         referenciaLote: v.referenciaLote.trim(),
         procesosPrenda: procesosDelLote(v),
         colores: porColor ? v.cantidadesPorColor.length : v.colores,
-        precioUnitario: leerPesos(v.precioUnitario),
+        precioUnitario,
+        precioConfeccion: ambos ? leerPesos(v.precioConfeccion) : 0,
+        precioTerminacion: ambos ? leerPesos(v.precioTerminacion) : 0,
         descuento: leerPesos(v.descuento),
         totalPrendas,
         totalLote,
       };
       try {
-        if (lote) await updateDoc(documento("lotes", lote.id), datos);
+        if (lote) await updateDoc(documento("lotes", lote.id), { ...datos, estado: estadoValido(lote.estado, v.servicio) });
         else await addDoc(coleccion("lotes"), { ...datos, estado: "Recibido", entregas: [], pagos: [] });
         onSuccess?.();
       } catch (err) {
@@ -123,11 +133,13 @@ export default function RegistroLotes({ lote, servicio, onSuccess }: { lote?: Lo
   }
 
   const { values, errors, touched, setFieldValue, setValues, handleChange, handleBlur } = form;
-  const { totalPrendas, bruto, totalLote } = calcular(values);
+  const { totalPrendas, precioUnitario, bruto, totalLote } = calcular(values);
+  const ambos = values.servicio === "Ambos";
+  const sinPrecios = { precioUnitario: "", precioConfeccion: "", precioTerminacion: "" };
   const enviado = form.submitCount > 0;
 
   const opcionesClientes = [...new Set(clientes.map((c) => c.nombreCliente || c.cliente))].filter(Boolean);
-  const prendasDelServicio = prendas.filter((p) => servicioDe(p) === values.servicio);
+  const prendasDelServicio = prendas.filter((p) => sirvePara(p, values.servicio));
   const opcionesTipos = [...new Set(prendasDelServicio.map((p) => p.tipoPrenda))].filter(Boolean);
   const prendasDelTipo = prendasDelServicio.filter((p) => p.tipoPrenda === values.tipoPrenda && p.referencia);
   const prenda = values.referenciaPrenda ? buscarPrenda(values) : undefined;
@@ -144,11 +156,11 @@ export default function RegistroLotes({ lote, servicio, onSuccess }: { lote?: Lo
       <ServicioInput
         value={values.servicio}
         onChange={(s) => {
-          if (s !== values.servicio) setValues({ ...values, servicio: s, tipoPrenda: "", referenciaPrenda: "", precioUnitario: "" });
+          if (s !== values.servicio) setValues({ ...values, servicio: s, tipoPrenda: "", referenciaPrenda: "", ...sinPrecios });
         }}
       />
       {prendasDelServicio.length === 0 ? (
-        <Text style={styles.muted}>Todavía no hay prendas de {values.servicio.toLowerCase()}. Regístralas primero en Prendas.</Text>
+        <Text style={styles.muted}>Todavía no hay prendas de {nombreServicio(values).toLowerCase()}. Regístralas primero en Prendas.</Text>
       ) : null}
       <View style={styles.fields}>
         <DateField half label="Fecha de entrada" value={values.fechaEntrada} onChange={(f) => setFieldValue("fechaEntrada", f)} />
@@ -177,7 +189,7 @@ export default function RegistroLotes({ lote, servicio, onSuccess }: { lote?: Lo
           data={opcionesTipos}
           value={values.tipoPrenda}
           onSelect={(item) => {
-            if (item !== values.tipoPrenda) setValues({ ...values, tipoPrenda: item, referenciaPrenda: "", precioUnitario: "" });
+            if (item !== values.tipoPrenda) setValues({ ...values, tipoPrenda: item, referenciaPrenda: "", ...sinPrecios });
           }}
           placeholder="Seleccione tipo de prenda"
           error={touched.tipoPrenda && errors.tipoPrenda}
@@ -190,7 +202,13 @@ export default function RegistroLotes({ lote, servicio, onSuccess }: { lote?: Lo
           onSelect={(item) => {
             const elegida = prendasDelTipo.find((p) => p.referencia === item);
             if (item !== values.referenciaPrenda)
-              setValues({ ...values, referenciaPrenda: item, precioUnitario: escribirPesos(num(elegida?.precioTotal)) });
+              setValues({
+                ...values,
+                referenciaPrenda: item,
+                precioUnitario: escribirPesos(precioPara(elegida, values.servicio)),
+                precioConfeccion: escribirPesos(preciosDe(elegida).confeccion),
+                precioTerminacion: escribirPesos(preciosDe(elegida).terminacion),
+              });
           }}
           placeholder="Seleccione referencia"
           disabled={!values.tipoPrenda}
@@ -250,17 +268,40 @@ export default function RegistroLotes({ lote, servicio, onSuccess }: { lote?: Lo
       {enviado && errors.cantidadesPorColor ? <Text style={styles.error}>{String(errors.cantidadesPorColor)}</Text> : null}
 
       <View style={styles.fields}>
+        {ambos ? (
+          <>
+            <Field
+              half
+              label="Confección por prenda (COP)"
+              keyboardType="numeric"
+              placeholder="0"
+              value={values.precioConfeccion}
+              onChangeText={(t) => setFieldValue("precioConfeccion", limpiarPesos(t))}
+              error={enviado && errors.precioConfeccion}
+            />
+            <Field
+              half
+              label="Terminación por prenda (COP)"
+              keyboardType="numeric"
+              placeholder="0"
+              value={values.precioTerminacion}
+              onChangeText={(t) => setFieldValue("precioTerminacion", limpiarPesos(t))}
+              error={enviado && errors.precioTerminacion}
+            />
+          </>
+        ) : (
+          <Field
+            half
+            label="Precio por prenda (COP)"
+            keyboardType="numeric"
+            placeholder="0"
+            value={values.precioUnitario}
+            onChangeText={(t) => setFieldValue("precioUnitario", limpiarPesos(t))}
+            error={enviado && errors.precioUnitario}
+          />
+        )}
         <Field
-          half
-          label="Precio por prenda (COP)"
-          keyboardType="numeric"
-          placeholder="0"
-          value={values.precioUnitario}
-          onChangeText={(t) => setFieldValue("precioUnitario", limpiarPesos(t))}
-          error={enviado && errors.precioUnitario}
-        />
-        <Field
-          half
+          half={!ambos}
           label="Descuento (opcional)"
           keyboardType="numeric"
           placeholder="Ej: por prendas de segunda"
@@ -276,13 +317,20 @@ export default function RegistroLotes({ lote, servicio, onSuccess }: { lote?: Lo
           multiline
         />
       </View>
-      {prenda && num(prenda.precioTotal) !== leerPesos(values.precioUnitario) ? (
+      {prenda && precioPara(prenda, values.servicio) !== precioUnitario ? (
         <Text style={styles.muted}>
-          En Prendas, {prenda.referencia} vale {pesos(prenda.precioTotal)}. Este lote usa el precio que ves aquí.
+          En Prendas, {prenda.referencia} vale {pesos(precioPara(prenda, values.servicio))}. Este lote usa el precio que ves aquí.
         </Text>
       ) : null}
 
-      <View style={[styles.summary, styles.rowBetween]}>
+      <View style={styles.summary}>
+        {ambos ? (
+          <>
+            <Dato label="Confección">{pesos(totalPrendas * leerPesos(values.precioConfeccion))}</Dato>
+            <Dato label="Terminación">{pesos(totalPrendas * leerPesos(values.precioTerminacion))}</Dato>
+          </>
+        ) : null}
+        <View style={styles.rowBetween}>
         <View style={styles.flex}>
           <Text style={styles.strong}>Total del lote</Text>
           <Text style={styles.muted}>
@@ -290,6 +338,7 @@ export default function RegistroLotes({ lote, servicio, onSuccess }: { lote?: Lo
           </Text>
         </View>
         <Text style={styles.moneyBig}>{pesos(totalLote)}</Text>
+        </View>
       </View>
 
       {error ? <Text style={styles.error}>{error}</Text> : null}

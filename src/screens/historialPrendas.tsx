@@ -20,7 +20,7 @@ import {
 } from "../components/ui";
 import Layout from "../components/layout";
 import { ProcesosChips, ServicioFiltro } from "../components/servicios";
-import { esDelServicio, FiltroServicio, procesosDe, servicioDe } from "../utils/servicios";
+import { esDelServicio, FiltroServicio, procesosDe, nombreServicio } from "../utils/servicios";
 
 export default function HistorialPrendas() {
   const styles = useStyles();
@@ -110,7 +110,7 @@ export default function HistorialPrendas() {
             { title: "Referencia", flex: 1.1, render: (p) => <Text style={styles.strong}>{p.referencia}</Text> },
             { title: "Tipo", flex: 1, render: (p) => p.tipoPrenda },
             { title: "Marca", flex: 1, render: (p) => p.marca },
-            { title: "Servicio", flex: 1, render: servicioDe },
+            { title: "Servicio", flex: 1, render: nombreServicio },
             { title: "Procesos", flex: 2.6, render: chips },
             { title: "Precio", flex: 1, render: (p) => <Text style={styles.money}>{pesos(p.precioTotal)}</Text> },
             { title: "Acciones", flex: 1, render: acciones },
@@ -121,7 +121,7 @@ export default function HistorialPrendas() {
                 <View style={styles.flex}>
                   <Text style={styles.cardTitle} numberOfLines={1}>{p.referencia}</Text>
                   <Text style={styles.muted}>
-                    {p.tipoPrenda} · {p.marca} · {servicioDe(p)}
+                    {p.tipoPrenda} · {p.marca} · {nombreServicio(p)}
                   </Text>
                 </View>
                 <Text style={styles.money}>{pesos(p.precioTotal)}</Text>

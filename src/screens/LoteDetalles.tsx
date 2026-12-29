@@ -13,7 +13,7 @@ import { onSnapshot } from "firebase/firestore";
 import { documento } from "../firebase/colecciones";
 import { Lote } from "../types/lote";
 import { precioUnitarioDe, sumarTallas, TALLAS } from "../utils/lotes";
-import { servicioDe } from "../utils/servicios";
+import { nombreServicio, servicioDe } from "../utils/servicios";
 import { ProcesosPorTipo } from "../components/servicios";
 import { compartirFactura, imprimirFactura } from "../services/pdfShiftService";
 
@@ -103,7 +103,7 @@ export default function LoteDetalles() {
       <View style={styles.columns}>
         <View style={styles.columnMain}>
           <View style={[styles.card, styles.grid]}>
-            {info("Servicio", servicioDe(lote))}
+            {info("Servicio", nombreServicio(lote))}
             {info("Tipo de prenda", lote.tipoPrenda || "Sin tipo")}
             {info("Ref. prenda", lote.referenciaPrenda || "Sin ref.")}
             {info("Entrada", lote.fechaEntrada || "Sin fecha")}
@@ -146,6 +146,12 @@ export default function LoteDetalles() {
             <Text style={styles.sectionTitle}>Resumen</Text>
             <Dato label="Colores">{lote.colores || 0}</Dato>
             <Dato label="Total de prendas">{lote.totalPrendas || 0}</Dato>
+            {servicioDe(lote) === "Ambos" ? (
+              <>
+                <Dato label="Confección por prenda">{pesos(lote.precioConfeccion)}</Dato>
+                <Dato label="Terminación por prenda">{pesos(lote.precioTerminacion)}</Dato>
+              </>
+            ) : null}
             <Dato label="Precio por prenda">{pesos(precioUnitarioDe(lote))}</Dato>
             {lote.descuento ? <Dato label="Descuento">{`-${pesos(lote.descuento)}`}</Dato> : null}
             {procesos.map((proceso, index) => (
