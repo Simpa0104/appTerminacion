@@ -7,7 +7,6 @@ import {
   Modal,
   Platform,
   ScrollView,
-  Switch,
   Text,
   TextInput,
   TextInputProps,
@@ -21,8 +20,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import useStyles, { useDevice } from "../styles/useStyles";
 import { breakpoints, colors, estadoColors } from "../styles/theme";
 import { aTexto, esFecha, hoy } from "../utils/fechas";
-import { limpiarPesos, TALLAS } from "../utils/lotes";
-import { PROCESOS } from "../utils/servicios";
+import { leerPesos, limpiarPesos, TALLAS } from "../utils/lotes";
 
 /** Aviso cuando Firebase rechaza la lectura o falla. */
 export const ERROR_CARGA = "No se pudieron cargar los datos. Revisa tu conexión y que tu cuenta tenga permiso.";
@@ -123,7 +121,7 @@ export function EstadoPill({ estado = "Recibido", desplegable = false }: { estad
   );
 }
 
-export function EstadoMenu({ estado, onChange }: { estado?: string; onChange: (estado: string) => void }) {
+export function EstadoMenu({ estado, opciones, onChange }: { estado?: string; opciones: string[]; onChange: (estado: string) => void }) {
   const [visible, setVisible] = useState(false);
   return (
     <Menu
@@ -140,7 +138,7 @@ export function EstadoMenu({ estado, onChange }: { estado?: string; onChange: (e
         </TouchableOpacity>
       }
     >
-      {Object.keys(estadoColors).map((opcion) => (
+      {opciones.map((opcion) => (
         <Menu.Item
           key={opcion}
           title={opcion}
@@ -384,61 +382,31 @@ export function TallasInput({ valores, onChange }: { valores: any; onChange: (ta
   );
 }
 
-/** Interruptores de procesos con su precio. */
-export function ProcesosInput({ valores, onChange }: { valores: any; onChange: (campo: string, valor: any) => void }) {
-  const styles = useStyles();
-  return (
-    <View style={styles.fields}>
-      {PROCESOS.map((p) => (
-        <View key={p.key} style={[styles.card, styles.fieldHalf, { padding: 14 }]}>
-          <View style={styles.rowBetween}>
-            <Text style={styles.strong}>{p.label}</Text>
-            <Switch
-              value={!!valores[p.key]}
-              onValueChange={(activo) => onChange(p.key, activo)}
-              accessibilityLabel={p.label}
-              trackColor={{ true: colors.primary, false: colors.borderStrong }}
-              thumbColor="#FFFFFF"
-              {...(Platform.OS === "web" ? ({ activeThumbColor: "#FFFFFF" } as any) : null)}
-            />
-          </View>
-          {valores[p.key] ? (
-            <TextInput
-              style={styles.input}
-              keyboardType="numeric"
-              placeholder="Precio del proceso"
-              placeholderTextColor={colors.textMuted}
-              accessibilityLabel={`Precio de ${p.label}`}
-              value={String(valores[p.precio] ?? "")}
-              onChangeText={(texto) => onChange(p.precio, limpiarPesos(texto))}
-            />
-          ) : null}
-        </View>
-      ))}
-    </View>
-  );
-}
-
-/** Tarjeta editable de un proceso personalizado. */
-export function ProcesoCustom({ index, nombre, precio, onNombre, onPrecio, onEliminar }: {
+/** Tarjeta editable de un proceso con su precio. */
+export function ProcesoCustom({ index, nombre, precio, cantidad, onCambio, onEliminar }: {
   index: number;
   nombre: string;
   precio: string;
-  onNombre: (t: string) => void;
-  onPrecio: (t: string) => void;
+  cantidad: string;
+  onCambio: (campo: "nombre" | "precio" | "cantidad", valor: string) => void;
   onEliminar: () => void;
 }) {
   const styles = useStyles();
+  const veces = Number(cantidad) || 1;
   return (
     <View style={[styles.card, { gap: 8 }]}>
       <View style={styles.rowBetween}>
         <Text style={styles.strong}>Proceso {index + 1}</Text>
-        <Button compact textColor={colors.error} onPress={onEliminar}>Eliminar</Button>
+        <Button compact textColor={colors.error} accessibilityLabel={`Eliminar proceso ${index + 1}`} onPress={onEliminar}>Eliminar</Button>
       </View>
       <View style={styles.fields}>
-        <Field half label="Nombre del proceso" placeholder="Ej: Bordado, Estampado..." value={nombre} onChangeText={onNombre} />
-        <Field half label="Precio del proceso" placeholder="0" keyboardType="numeric" value={precio} onChangeText={(t) => onPrecio(limpiarPesos(t))} />
+        <Field label="Nombre del proceso" placeholder="Ej: Planchar, Abotonar..." value={nombre} onChangeText={(t) => onCambio("nombre", t)} />
+        <Field half label="Precio (COP)" placeholder="0" keyboardType="numeric" value={precio} onChangeText={(t) => onCambio("precio", limpiarPesos(t))} />
+        <Field half label="Cantidad por prenda" placeholder="1" keyboardType="numeric" value={cantidad} onChangeText={(t) => onCambio("cantidad", t.replace(/\D/g, ""))} />
       </View>
+      {veces > 1 && leerPesos(precio) ? (
+        <Text style={styles.muted}>{veces} por {pesos(leerPesos(precio))}: {pesos(veces * leerPesos(precio))} por prenda</Text>
+      ) : null}
     </View>
   );
 }

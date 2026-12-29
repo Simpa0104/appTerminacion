@@ -159,7 +159,7 @@ export default function Dashboard() {
         items={[
           { value: lotes.length, label: "Activos" },
           { value: lotes.filter((l) => l.estado === "Recibido").length, label: "Recibidos" },
-          { value: lotes.filter((l) => l.estado === "En proceso").length, label: "En proceso" },
+          { value: lotes.filter((l) => String(l.estado).startsWith("En ")).length, label: "En proceso" },
         ]}
       />
 

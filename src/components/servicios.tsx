@@ -4,7 +4,7 @@ import { Text, TextInput, TouchableOpacity, View } from "react-native";
 import { Button } from "react-native-paper";
 import useStyles from "../styles/useStyles";
 import { colors } from "../styles/theme";
-import { FiltroServicio, mismoProceso, PROCESOS_SUGERIDOS, ProcesoPrenda, Servicio, SERVICIOS } from "../utils/servicios";
+import { FiltroServicio, mismoProceso, ProcesoPrenda, Servicio, SERVICIOS, TipoProceso } from "../utils/servicios";
 
 function Selector<T extends string>({ opciones, value, onChange }: { opciones: readonly T[]; value: T; onChange: (v: T) => void }) {
   const styles = useStyles();
@@ -45,12 +45,14 @@ export function ProcesosChips({ procesos }: { procesos: ProcesoPrenda[] }) {
   );
 }
 
+const TIPOS: TipoProceso[] = ["Confección", "Terminación"];
+
 /** Los mismos procesos, separados por tipo. */
 export function ProcesosPorTipo({ procesos }: { procesos: ProcesoPrenda[] }) {
   const styles = useStyles();
   return (
     <>
-      {[...SERVICIOS].reverse().map((tipo) => {
+      {TIPOS.map((tipo) => {
         const suyos = procesos.filter((p) => p.tipo === tipo);
         return suyos.length ? (
           <View key={tipo} style={{ gap: 6 }}>
@@ -63,9 +65,10 @@ export function ProcesosPorTipo({ procesos }: { procesos: ProcesoPrenda[] }) {
   );
 }
 
-/** Marca los procesos de un tipo. `otro` es el que se está escribiendo. */
-export function ProcesosSelector({ tipo, procesos, onChange, otro, onOtro }: {
-  tipo: Servicio;
+/** Escribe los procesos de un tipo. `usados` son los de otras prendas y `otro` el que se está escribiendo. */
+export function ProcesosSelector({ tipo, usados, procesos, onChange, otro, onOtro }: {
+  tipo: TipoProceso;
+  usados: string[];
   procesos: ProcesoPrenda[];
   onChange: (procesos: ProcesoPrenda[]) => void;
   otro: string;
@@ -73,10 +76,11 @@ export function ProcesosSelector({ tipo, procesos, onChange, otro, onOtro }: {
 }) {
   const styles = useStyles();
   const elegidos = procesos.filter((p) => p.tipo === tipo).map((p) => p.nombre);
-  const opciones = [
-    ...PROCESOS_SUGERIDOS[tipo],
-    ...elegidos.filter((n) => !PROCESOS_SUGERIDOS[tipo].some((s) => mismoProceso(s, n))),
-  ];
+  const opciones = [...usados, ...elegidos.filter((n) => !usados.some((u) => mismoProceso(u, n)))];
+  const agregar = () => {
+    onChange(agregarProceso(procesos, otro, tipo));
+    onOtro("");
+  };
 
   const alternar = (nombre: string, activo: boolean) =>
     onChange(
@@ -88,7 +92,7 @@ export function ProcesosSelector({ tipo, procesos, onChange, otro, onOtro }: {
   return (
     <View style={[styles.card, { gap: 12 }]}>
       <Text style={styles.strong}>Procesos de {tipo.toLowerCase()}</Text>
-      <View style={styles.chips}>
+      {opciones.length ? <View style={styles.chips}>
         {opciones.map((nombre) => {
           const activo = elegidos.some((n) => mismoProceso(n, nombre));
           return (
@@ -105,25 +109,24 @@ export function ProcesosSelector({ tipo, procesos, onChange, otro, onOtro }: {
             </TouchableOpacity>
           );
         })}
-      </View>
+      </View> : null}
       <View style={styles.row}>
         <TextInput
           style={[styles.input, styles.flex]}
-          placeholder="Otro proceso"
+          placeholder="Escribe un proceso"
           placeholderTextColor={colors.textMuted}
-          accessibilityLabel={`Otro proceso de ${tipo.toLowerCase()}`}
+          accessibilityLabel={`Proceso de ${tipo.toLowerCase()}`}
           value={otro}
           onChangeText={onOtro}
+          onSubmitEditing={agregar}
+          submitBehavior="submit"
         />
         <Button
           compact
           icon="plus"
           disabled={!otro.trim()}
           accessibilityLabel={`Agregar proceso de ${tipo.toLowerCase()}`}
-          onPress={() => {
-            onChange(agregarProceso(procesos, otro, tipo));
-            onOtro("");
-          }}
+          onPress={agregar}
         >
           Agregar
         </Button>
@@ -133,9 +136,8 @@ export function ProcesosSelector({ tipo, procesos, onChange, otro, onOtro }: {
 }
 
 /** Agrega un proceso escrito a mano, sin repetirlo. */
-export function agregarProceso(procesos: ProcesoPrenda[], texto: string, tipo: Servicio): ProcesoPrenda[] {
-  const escrito = texto.trim();
-  if (!escrito || procesos.some((p) => p.tipo === tipo && mismoProceso(p.nombre, escrito))) return procesos;
-  const nombre = PROCESOS_SUGERIDOS[tipo].find((s) => mismoProceso(s, escrito)) || escrito;
+export function agregarProceso(procesos: ProcesoPrenda[], texto: string, tipo: TipoProceso): ProcesoPrenda[] {
+  const nombre = texto.trim();
+  if (!nombre || procesos.some((p) => p.tipo === tipo && mismoProceso(p.nombre, nombre))) return procesos;
   return [...procesos, { nombre, tipo }];
 }

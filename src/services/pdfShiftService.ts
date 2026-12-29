@@ -5,7 +5,7 @@ import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
 import { Lote } from "../types/lote";
 import { entregasDe, pagosDe, precioUnitarioDe } from "../utils/lotes";
-import { servicioDe } from "../utils/servicios";
+import { nombreServicio, servicioDe } from "../utils/servicios";
 
 /** Evita que lo escrito en el lote se interprete como código HTML. */
 const texto = (valor: unknown) =>
@@ -14,6 +14,12 @@ const texto = (valor: unknown) =>
 const plata = (valor: number) => `$${valor.toLocaleString("es-CO")}`;
 
 const fila = (nombre: string, valor: string) => `<div class="cost-row"><span>${nombre}</span><span>${valor}</span></div>`;
+
+/** Lo que se cobra por uno de los dos servicios del lote. */
+const cobro = (nombre: string, lote: Lote, precio?: number) => {
+  const prendas = Number(lote.totalPrendas) || 0;
+  return fila(`${nombre} (${prendas} por ${plata(precio || 0)})`, plata(prendas * (precio || 0)));
+};
 
 function crearHTML(lote: Lote & { procesos?: any[] }): string {
   const precio = precioUnitarioDe(lote);
@@ -43,6 +49,8 @@ function crearHTML(lote: Lote & { procesos?: any[] }): string {
     .status-badge { display: inline-block; padding: 6px 16px; border-radius: 20px; font-size: 12px; font-weight: bold; margin-top: 10px; }
     .status-completado { background: #4CAF50; color: white; }
     .status-en-proceso { background: #FF9800; color: white; }
+    .status-en-confeccion { background: #FF9800; color: white; }
+    .status-en-terminacion { background: #7E57A0; color: white; }
     .status-recibido { background: #2196F3; color: white; }
     .client-section { background: #f8f9fa; padding: 20px; border-radius: 8px; margin-bottom: 30px; }
     .client-section h3 { color: #456B5C; font-size: 16px; margin-bottom: 10px; }
@@ -71,7 +79,7 @@ function crearHTML(lote: Lote & { procesos?: any[] }): string {
         <h2>FACTURA</h2>
         <p><strong>No. ${texto(lote.referenciaLote)}</strong></p>
         <p>Fecha: ${new Date().toLocaleDateString('es-CO')}</p>
-        <span class="status-badge status-${texto(lote.estado || 'Recibido').toLowerCase().replace(' ', '-')}">
+        <span class="status-badge status-${texto(lote.estado || 'Recibido').toLowerCase().replace(' ', '-').normalize('NFD').replace(/[\u0300-\u036f]/g, '')}">
           ${texto(lote.estado || 'Recibido')}
         </span>
       </div>
@@ -109,13 +117,14 @@ function crearHTML(lote: Lote & { procesos?: any[] }): string {
     ` : ''}
 
     <div class="cost-summary">
-      ${fila("Servicio", servicioDe(lote))}
+      ${fila("Servicio", nombreServicio(lote))}
       <div class="cost-row">
         <span>Cantidad de Prendas</span>
         <span><strong>${Number(lote.totalPrendas) || 0} unidades</strong></span>
       </div>
       ${subtotalProcesos > 0 ? `<div class="cost-row"><span>Subtotal Procesos</span><span>$${subtotalProcesos.toLocaleString('es-CO')}</span></div>` : ''}
       ${segundas ? fila("Prendas de segunda", `${segundas} unidades`) : ""}
+      ${servicioDe(lote) === "Ambos" ? cobro("Confección", lote, lote.precioConfeccion) + cobro("Terminación", lote, lote.precioTerminacion) : ""}
       ${lote.precioUnitario ? fila("Precio por prenda", plata(precio)) : ""}
       ${lote.descuento ? fila("Descuento", `-${plata(lote.descuento)}`) : ""}
       <div class="cost-total">

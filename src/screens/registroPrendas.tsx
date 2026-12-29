@@ -1,16 +1,26 @@
 // Formulario para crear o editar una prenda con los precios de sus procesos.
 import React, { useState } from "react";
-import { Text, View } from "react-native";
+import { Text, TouchableOpacity, View } from "react-native";
 import { useFormik } from "formik";
 import * as Yup from "yup";
 import { Button } from "react-native-paper";
 import { addDoc, updateDoc } from "firebase/firestore";
 import { coleccion, documento } from "../firebase/colecciones";
 import useStyles from "../styles/useStyles";
-import { Field, pesos, ProcesoCustom, ProcesosInput } from "../components/ui";
+import useFetchCollection from "../hooks/useFetchCollection";
+import { Dato, Field, pesos, ProcesoCustom } from "../components/ui";
 import { agregarProceso, ProcesosSelector, ServicioInput } from "../components/servicios";
 import { escribirPesos, leerPesos, limpiarPesos, num } from "../utils/lotes";
-import { PROCESOS, Servicio, servicioDe } from "../utils/servicios";
+import {
+  mismoProceso,
+  preciosDe,
+  ProcesoPrenda,
+  procesosCobrados,
+  procesosUsados,
+  Servicio,
+  servicioDe,
+  SIN_CASILLAS_ANTIGUAS,
+} from "../utils/servicios";
 
 const requerido = Yup.string().trim().required("Requerido");
 
@@ -28,62 +38,60 @@ const valoresIniciales = (prenda?: any, servicio?: Servicio): Record<string, any
   tipoPrenda: texto(prenda?.tipoPrenda),
   marca: texto(prenda?.marca),
   referencia: texto(prenda?.referencia),
-  precioAbotonar: escribirPesos(num(prenda?.precioAbotonar)),
-  cantidadBotones: texto(prenda?.cantidadBotones || ""),
-  ...Object.fromEntries(
-    PROCESOS.flatMap((p) => [
-      [p.key, !!prenda?.[p.key]],
-      [p.precio, escribirPesos(num(prenda?.[p.precio]))],
-    ])
-  ),
-  procesosPersonalizados: (prenda?.procesosPersonalizados || []).map((p: any) => ({
-    nombre: texto(p.nombre),
-    precio: escribirPesos(num(p.precio)),
-  })),
-  // Solo para confección: se cobra la prenda completa y los procesos no llevan precio.
-  precioCompleto: prenda && servicioDe(prenda) === "Confección" ? escribirPesos(num(prenda.precioTotal)) : "",
+  precioConfeccion: escribirPesos(preciosDe(prenda).confeccion),
   procesosPrenda: prenda?.procesosPrenda || [],
+  // Lo que está escrito sin tocar Agregar.
   otroConfeccion: "",
   otroTerminacion: "",
+  cobrados: procesosCobrados(prenda).map((p) => ({
+    nombre: p.nombre,
+    precio: escribirPesos(p.precio) || "0",
+    cantidad: p.cantidad > 1 ? String(p.cantidad) : "",
+  })),
 });
 
-const sumarProcesos = (v: Record<string, any>) =>
-  leerPesos(v.precioAbotonar) * num(v.cantidadBotones) +
-  PROCESOS.reduce((suma, p) => suma + (v[p.key] ? leerPesos(v[p.precio]) : 0), 0) +
-  v.procesosPersonalizados.reduce((suma: number, p: any) => suma + leerPesos(p.precio), 0);
+type Cobrado = { nombre: string; precio: string; cantidad: string };
 
-/** Lo que se guarda en una prenda de confección. Vacía los precios por proceso. */
-const datosConfeccion = (v: Record<string, any>) => ({
-  precioAbotonar: 0,
-  cantidadBotones: 0,
-  ...Object.fromEntries(PROCESOS.flatMap((p) => [[p.key, false], [p.precio, 0]])),
-  procesosPersonalizados: [],
-  procesosPrenda: agregarProceso(agregarProceso(v.procesosPrenda, v.otroConfeccion, "Confección"), v.otroTerminacion, "Terminación"),
-  precioTotal: leerPesos(v.precioCompleto),
-});
+const COBRADO_NUEVO: Cobrado = { nombre: "", precio: "", cantidad: "" };
 
-const datosTerminacion = (v: Record<string, any>) => ({
-  precioAbotonar: leerPesos(v.precioAbotonar),
-  cantidadBotones: num(v.cantidadBotones),
-  ...Object.fromEntries(PROCESOS.flatMap((p) => [[p.key, v[p.key]], [p.precio, leerPesos(v[p.precio])]])),
-  procesosPersonalizados: v.procesosPersonalizados
-    .filter((p: any) => p.nombre.trim())
-    .map((p: any) => ({ nombre: p.nombre.trim(), precio: leerPesos(p.precio) })),
-  procesosPrenda: [],
-  precioTotal: sumarProcesos(v),
-});
+const vacio = (p: Cobrado) => !p.nombre.trim() && !leerPesos(p.precio);
+
+/** Precio por prenda de cada servicio, según lo escrito. */
+const precios = (v: Record<string, any>) => {
+  const confeccion = v.servicio === "Terminación" ? 0 : leerPesos(v.precioConfeccion);
+  const terminacion =
+    v.servicio === "Confección"
+      ? 0
+      : v.cobrados.reduce((suma: number, p: Cobrado) => suma + leerPesos(p.precio) * (num(p.cantidad) || 1), 0);
+  return { confeccion, terminacion, total: confeccion + terminacion };
+};
+
+/** Con los dos servicios, los de terminación van con precio y no en esta lista. */
+const procesosAnotados = (v: Record<string, any>): ProcesoPrenda[] => {
+  if (v.servicio === "Terminación") return [];
+  const conConfeccion = agregarProceso(v.procesosPrenda, v.otroConfeccion, "Confección");
+  return v.servicio === "Ambos"
+    ? conConfeccion.filter((p) => p.tipo === "Confección")
+    : agregarProceso(conConfeccion, v.otroTerminacion, "Terminación");
+};
 
 export default function RegistroPrendas({ prenda, servicio, onSuccess }: { prenda?: any; servicio?: Servicio; onSuccess?: () => void }) {
   const styles = useStyles();
   const [error, setError] = useState("");
+  const { data: prendas } = useFetchCollection("prendas");
 
   const form = useFormik<Record<string, any>>({
     initialValues: valoresIniciales(prenda, servicio),
     validationSchema,
     validate: (v): Record<string, string> => {
-      if (v.servicio === "Confección") return leerPesos(v.precioCompleto) ? {} : { precioCompleto: "Escribe el precio de la prenda" };
-      const incompleto = v.procesosPersonalizados.findIndex((p: any) => !p.nombre.trim() !== !leerPesos(p.precio));
-      return incompleto < 0 ? {} : { procesosPersonalizados: `Escribe el nombre y el precio del proceso ${incompleto + 1}, o elimínalo` };
+      const errores: Record<string, string> = {};
+      if (v.servicio !== "Terminación" && !leerPesos(v.precioConfeccion)) errores.precioConfeccion = "Escribe el precio de la prenda";
+      if (v.servicio !== "Confección") {
+        const incompleto = v.cobrados.findIndex((p: Cobrado) => !vacio(p) && (!p.nombre.trim() || !p.precio.trim()));
+        if (incompleto >= 0) errores.cobrados = `Escribe el nombre y el precio del proceso ${incompleto + 1}, o elimínalo`;
+        else if (v.servicio === "Ambos" && v.cobrados.every(vacio)) errores.cobrados = "Agrega al menos un proceso de terminación";
+      }
+      return errores;
     },
     onSubmit: async (v) => {
       setError("");
@@ -92,7 +100,17 @@ export default function RegistroPrendas({ prenda, servicio, onSuccess }: { prend
         tipoPrenda: v.tipoPrenda.trim(),
         marca: v.marca.trim(),
         referencia: v.referencia.trim(),
-        ...(v.servicio === "Confección" ? datosConfeccion(v) : datosTerminacion(v)),
+        ...SIN_CASILLAS_ANTIGUAS,
+        procesosPrenda: procesosAnotados(v),
+        procesosPersonalizados:
+          v.servicio === "Confección"
+            ? []
+            : v.cobrados
+                .filter((p: Cobrado) => p.nombre.trim())
+                .map((p: Cobrado) => ({ nombre: p.nombre.trim(), precio: leerPesos(p.precio), cantidad: num(p.cantidad) || 1 })),
+        precioConfeccion: precios(v).confeccion,
+        precioTerminacion: precios(v).terminacion,
+        precioTotal: precios(v).total,
       };
       try {
         if (prenda) await updateDoc(documento("prendas", prenda.id), datos);
@@ -106,12 +124,31 @@ export default function RegistroPrendas({ prenda, servicio, onSuccess }: { prend
   });
 
   const { values, errors, touched, setFieldValue, handleChange, handleBlur } = form;
-  const procesos: { nombre: string; precio: string }[] = values.procesosPersonalizados;
+  const cobrados: Cobrado[] = values.cobrados;
   const enviado = form.submitCount > 0;
-  const confeccion = values.servicio === "Confección";
+  const conConfeccion = values.servicio !== "Terminación";
+  const conTerminacion = values.servicio !== "Confección";
+  const { confeccion, terminacion, total } = precios(values);
+  const usadosTerminacion = procesosUsados(prendas, "Terminación");
+  const sinPoner = usadosTerminacion.filter((u) => !cobrados.some((p) => mismoProceso(p.nombre, u)));
 
-  const cambiarProceso = (index: number, campo: "nombre" | "precio", valor: string) =>
-    setFieldValue("procesosPersonalizados", procesos.map((p, i) => (i === index ? { ...p, [campo]: valor } : p)));
+  const cambiarProceso = (index: number, campo: keyof Cobrado, valor: string) =>
+    setFieldValue("cobrados", cobrados.map((p, i) => (i === index ? { ...p, [campo]: valor } : p)));
+
+  /** Al empezar a cobrar la terminación, los procesos ya anotados pasan a la lista con precio. */
+  const cambiarServicio = (s: Servicio) => {
+    const anotados = s === "Confección" ? [] : procesosAnotados({ ...values, servicio: "Confección" }).filter((p) => p.tipo === "Terminación");
+    const nuevos = anotados.filter((a) => !cobrados.some((p) => mismoProceso(p.nombre, a.nombre)));
+    form.setValues({
+      ...values,
+      servicio: s,
+      ...(anotados.length && {
+        otroTerminacion: "",
+        procesosPrenda: values.procesosPrenda.filter((p: ProcesoPrenda) => p.tipo === "Confección"),
+        cobrados: [...cobrados.filter((p) => !vacio(p)), ...nuevos.map((p) => ({ ...COBRADO_NUEVO, nombre: p.nombre }))],
+      }),
+    });
+  };
 
   const campoTexto = (campo: string, label: string, placeholder: string, half = true) => (
     <Field
@@ -127,92 +164,97 @@ export default function RegistroPrendas({ prenda, servicio, onSuccess }: { prend
 
   return (
     <View style={{ gap: 20 }}>
-      <ServicioInput value={values.servicio} onChange={(s) => setFieldValue("servicio", s)} />
+      <ServicioInput value={values.servicio} onChange={cambiarServicio} />
       <View style={styles.fields}>
         {campoTexto("tipoPrenda", "Tipo de prenda", "Ej: Camisa, Pantalón...")}
         {campoTexto("marca", "Marca", "Ej: Nike, Polo...")}
         {campoTexto("referencia", "Referencia", "Referencia única", false)}
       </View>
 
-      {confeccion ? (
+      {conConfeccion ? (
         <>
+          <Text style={styles.sectionTitle}>Confección</Text>
           <Field
-            label="Precio por prenda completa (COP)"
+            label={conTerminacion ? "Precio de la confección por prenda (COP)" : "Precio por prenda completa (COP)"}
             placeholder="0"
             keyboardType="numeric"
-            value={values.precioCompleto}
-            onChangeText={(t) => setFieldValue("precioCompleto", limpiarPesos(t))}
-            error={enviado && (errors.precioCompleto as string)}
+            value={values.precioConfeccion}
+            onChangeText={(t) => setFieldValue("precioConfeccion", limpiarPesos(t))}
+            error={enviado && (errors.precioConfeccion as string)}
           />
-          <View style={{ gap: 4 }}>
-            <Text style={styles.sectionTitle}>Procesos que lleva</Text>
-            <Text style={styles.muted}>Toca los que lleva la prenda. No cambian el precio.</Text>
-          </View>
+          <Text style={styles.muted}>Escribe los procesos que lleva la prenda. No cambian el precio.</Text>
           <ProcesosSelector
             tipo="Confección"
+            usados={procesosUsados(prendas, "Confección")}
             procesos={values.procesosPrenda}
             onChange={(p) => setFieldValue("procesosPrenda", p)}
             otro={values.otroConfeccion}
             onOtro={(t) => setFieldValue("otroConfeccion", t)}
           />
-          <ProcesosSelector
-            tipo="Terminación"
-            procesos={values.procesosPrenda}
-            onChange={(p) => setFieldValue("procesosPrenda", p)}
-            otro={values.otroTerminacion}
-            onOtro={(t) => setFieldValue("otroTerminacion", t)}
-          />
+          {conTerminacion ? null : (
+            <ProcesosSelector
+              tipo="Terminación"
+              usados={usadosTerminacion}
+              procesos={values.procesosPrenda}
+              onChange={(p) => setFieldValue("procesosPrenda", p)}
+              otro={values.otroTerminacion}
+              onOtro={(t) => setFieldValue("otroTerminacion", t)}
+            />
+          )}
         </>
-      ) : (
-        <>
-          <Text style={styles.sectionTitle}>Procesos</Text>
-          <View style={styles.fields}>
-            <Field
-              half
-              label="Abotonar: precio por botón"
-              placeholder="0"
-              keyboardType="numeric"
-              value={values.precioAbotonar}
-              onChangeText={(t) => setFieldValue("precioAbotonar", limpiarPesos(t))}
-            />
-            <Field
-              half
-              label="Cantidad de botones"
-              placeholder="0"
-              keyboardType="numeric"
-              value={values.cantidadBotones}
-              onChangeText={(t) => setFieldValue("cantidadBotones", t.replace(/\D/g, ""))}
-            />
-          </View>
-          <ProcesosInput valores={values} onChange={setFieldValue} />
+      ) : null}
 
-          <Text style={styles.sectionTitle}>Procesos personalizados</Text>
-          {procesos.map((proceso, index) => (
+      {conTerminacion ? (
+        <>
+          <View style={{ gap: 4 }}>
+            <Text style={styles.sectionTitle}>Terminación</Text>
+            <Text style={styles.muted}>Agrega cada proceso con su precio. Juntos suman el precio de la terminación.</Text>
+          </View>
+          {cobrados.map((proceso, index) => (
             <ProcesoCustom
               key={index}
               index={index}
-              nombre={proceso.nombre}
-              precio={proceso.precio}
-              onNombre={(t) => cambiarProceso(index, "nombre", t)}
-              onPrecio={(t) => cambiarProceso(index, "precio", t)}
-              onEliminar={() => setFieldValue("procesosPersonalizados", procesos.filter((_, i) => i !== index))}
+              {...proceso}
+              onCambio={(campo, valor) => cambiarProceso(index, campo, valor)}
+              onEliminar={() => setFieldValue("cobrados", cobrados.filter((_, i) => i !== index))}
             />
           ))}
-          {enviado && errors.procesosPersonalizados ? <Text style={styles.error}>{String(errors.procesosPersonalizados)}</Text> : null}
-          <Button
-            mode="outlined"
-            icon="plus"
-            style={{ borderRadius: 12 }}
-            onPress={() => setFieldValue("procesosPersonalizados", [...procesos, { nombre: "", precio: "" }])}
-          >
+          {sinPoner.length ? (
+            <View style={{ gap: 8 }}>
+              <Text style={styles.muted}>Ya los usaste en otras prendas:</Text>
+              <View style={styles.chips}>
+                {sinPoner.map((nombre) => (
+                  <TouchableOpacity
+                    key={nombre}
+                    style={styles.opcion}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Agregar ${nombre}`}
+                    onPress={() => setFieldValue("cobrados", [...cobrados.filter((p) => !vacio(p)), { ...COBRADO_NUEVO, nombre }])}
+                  >
+                    <Text style={styles.body}>+ {nombre}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </View>
+          ) : null}
+          {enviado && errors.cobrados ? <Text style={styles.error}>{String(errors.cobrados)}</Text> : null}
+          <Button mode="outlined" icon="plus" style={{ borderRadius: 12 }} onPress={() => setFieldValue("cobrados", [...cobrados, COBRADO_NUEVO])}>
             Agregar proceso
           </Button>
         </>
-      )}
+      ) : null}
 
-      <View style={[styles.summary, styles.rowBetween]}>
-        <Text style={styles.strong}>{confeccion ? "Precio por prenda" : "Costo por prenda"}</Text>
-        <Text style={styles.moneyBig}>{pesos(confeccion ? leerPesos(values.precioCompleto) : sumarProcesos(values))}</Text>
+      <View style={styles.summary}>
+        {conConfeccion && conTerminacion ? (
+          <>
+            <Dato label="Confección">{pesos(confeccion)}</Dato>
+            <Dato label="Terminación">{pesos(terminacion)}</Dato>
+          </>
+        ) : null}
+        <View style={styles.rowBetween}>
+          <Text style={styles.strong}>Precio por prenda</Text>
+          <Text style={styles.moneyBig}>{pesos(total)}</Text>
+        </View>
       </View>
 
       {error ? <Text style={styles.error}>{error}</Text> : null}

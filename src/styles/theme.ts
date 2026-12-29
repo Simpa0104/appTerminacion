@@ -16,6 +16,8 @@ export const colors = {
 export const estadoColors: Record<string, { bg: string; text: string }> = {
   Recibido: { bg: "#E3EBF3", text: "#33587D" },
   "En proceso": { bg: "#FBEFD5", text: "#7D560F" },
+  "En confección": { bg: "#FBEFD5", text: "#7D560F" },
+  "En terminación": { bg: "#EFE6F5", text: "#6A4485" },
   Completado: { bg: "#DFEFE3", text: "#2C6540" },
 };
 
