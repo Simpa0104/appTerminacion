@@ -9,10 +9,12 @@ import { coleccion, documento } from "../firebase/colecciones";
 import useStyles from "../styles/useStyles";
 import { colors } from "../styles/theme";
 import { DateField, EmptyState, Field, pesos, SelectField, TallasInput } from "../components/ui";
+import { ProcesosPorTipo, ServicioInput } from "../components/servicios";
 import useFetchCollection from "../hooks/useFetchCollection";
 import { CantidadColor, Lote } from "../types/lote";
 import { hoy } from "../utils/fechas";
 import { entregasDe, escribirPesos, leerPesos, limpiarPesos, num, precioUnitarioDe, sumarTallas } from "../utils/lotes";
+import { procesosDe, Servicio, servicioDe } from "../utils/servicios";
 
 const requerido = Yup.string().trim().required("Requerido");
 
@@ -29,7 +31,8 @@ const colorNuevo = (n: number): CantidadColor => ({ nombreColor: `Color ${n}`, x
 
 const texto = (valor: unknown) => String(valor ?? "");
 
-const valoresIniciales = (lote?: Lote) => ({
+const valoresIniciales = (lote?: Lote, servicio?: Servicio) => ({
+  servicio: lote ? servicioDe(lote) : servicio || ("Terminación" as Servicio),
   fechaEntrada: lote ? texto(lote.fechaEntrada) : hoy(),
   fechaSalida: lote ? texto(lote.fechaSalida) : hoy(),
   cliente: texto(lote?.cliente),
@@ -50,7 +53,7 @@ const valoresIniciales = (lote?: Lote) => ({
 
 type Valores = ReturnType<typeof valoresIniciales>;
 
-export default function RegistroLotes({ lote, onSuccess }: { lote?: Lote; onSuccess?: () => void }) {
+export default function RegistroLotes({ lote, servicio, onSuccess }: { lote?: Lote; servicio?: Servicio; onSuccess?: () => void }) {
   const styles = useStyles();
   const [error, setError] = useState("");
   const { data: prendas, loading: loadingPrendas } = useFetchCollection("prendas");
@@ -60,6 +63,18 @@ export default function RegistroLotes({ lote, onSuccess }: { lote?: Lote; onSucc
   const porColor = !lote || !!lote.cantidadesPorColor?.length;
   const entregadas = lote ? entregasDe(lote).entregadas : 0;
 
+  const buscarPrenda = (v: Valores) =>
+    prendas.find((p) => servicioDe(p) === v.servicio && p.tipoPrenda === v.tipoPrenda && p.referencia === v.referenciaPrenda);
+
+  /** Los de la prenda registrada. Si ya se borró, los que quedaron en el lote. */
+  const procesosDelLote = (v: Valores) => {
+    const registrada = v.referenciaPrenda ? buscarPrenda(v) : undefined;
+    if (registrada) return procesosDe(registrada);
+    const esLaMisma =
+      lote && servicioDe(lote) === v.servicio && lote.tipoPrenda === v.tipoPrenda && lote.referenciaPrenda === v.referenciaPrenda;
+    return (esLaMisma && lote.procesosPrenda) || [];
+  };
+
   const calcular = (v: Valores) => {
     const totalPrendas = porColor ? v.cantidadesPorColor.reduce((suma, c) => suma + sumarTallas(c), 0) : sumarTallas(v);
     const bruto = totalPrendas * leerPesos(v.precioUnitario);
@@ -67,7 +82,7 @@ export default function RegistroLotes({ lote, onSuccess }: { lote?: Lote; onSucc
   };
 
   const form = useFormik<Valores>({
-    initialValues: valoresIniciales(lote),
+    initialValues: valoresIniciales(lote, servicio),
     validationSchema,
     validate: (v) => {
       const { totalPrendas, bruto } = calcular(v);
@@ -85,6 +100,7 @@ export default function RegistroLotes({ lote, onSuccess }: { lote?: Lote; onSucc
         ...v,
         cliente: v.cliente.trim(),
         referenciaLote: v.referenciaLote.trim(),
+        procesosPrenda: procesosDelLote(v),
         colores: porColor ? v.cantidadesPorColor.length : v.colores,
         precioUnitario: leerPesos(v.precioUnitario),
         descuento: leerPesos(v.descuento),
@@ -111,9 +127,11 @@ export default function RegistroLotes({ lote, onSuccess }: { lote?: Lote; onSucc
   const enviado = form.submitCount > 0;
 
   const opcionesClientes = [...new Set(clientes.map((c) => c.nombreCliente || c.cliente))].filter(Boolean);
-  const opcionesTipos = [...new Set(prendas.map((p) => p.tipoPrenda))].filter(Boolean);
-  const prendasDelTipo = prendas.filter((p) => p.tipoPrenda === values.tipoPrenda && p.referencia);
-  const prenda = prendasDelTipo.find((p) => p.referencia === values.referenciaPrenda);
+  const prendasDelServicio = prendas.filter((p) => servicioDe(p) === values.servicio);
+  const opcionesTipos = [...new Set(prendasDelServicio.map((p) => p.tipoPrenda))].filter(Boolean);
+  const prendasDelTipo = prendasDelServicio.filter((p) => p.tipoPrenda === values.tipoPrenda && p.referencia);
+  const prenda = values.referenciaPrenda ? buscarPrenda(values) : undefined;
+  const procesos = procesosDelLote(values);
 
   const cambiarColor = (index: number, campo: string, valor: string) =>
     setFieldValue(
@@ -123,6 +141,15 @@ export default function RegistroLotes({ lote, onSuccess }: { lote?: Lote; onSucc
 
   return (
     <View style={{ gap: 20 }}>
+      <ServicioInput
+        value={values.servicio}
+        onChange={(s) => {
+          if (s !== values.servicio) setValues({ ...values, servicio: s, tipoPrenda: "", referenciaPrenda: "", precioUnitario: "" });
+        }}
+      />
+      {prendasDelServicio.length === 0 ? (
+        <Text style={styles.muted}>Todavía no hay prendas de {values.servicio.toLowerCase()}. Regístralas primero en Prendas.</Text>
+      ) : null}
       <View style={styles.fields}>
         <DateField half label="Fecha de entrada" value={values.fechaEntrada} onChange={(f) => setFieldValue("fechaEntrada", f)} />
         <DateField half label="Fecha de salida" value={values.fechaSalida} onChange={(f) => setFieldValue("fechaSalida", f)} />
@@ -170,6 +197,13 @@ export default function RegistroLotes({ lote, onSuccess }: { lote?: Lote; onSucc
           error={touched.referenciaPrenda && errors.referenciaPrenda}
         />
       </View>
+
+      {procesos.length ? (
+        <View style={[styles.card, { gap: 12 }]}>
+          <Text style={styles.strong}>Procesos de la prenda</Text>
+          <ProcesosPorTipo procesos={procesos} />
+        </View>
+      ) : null}
 
       <Text style={styles.sectionTitle}>{porColor ? "Cantidades por color" : "Cantidades por talla"}</Text>
       {porColor ? (

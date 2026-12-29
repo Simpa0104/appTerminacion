@@ -22,6 +22,7 @@ import useStyles, { useDevice } from "../styles/useStyles";
 import { breakpoints, colors, estadoColors } from "../styles/theme";
 import { aTexto, esFecha, hoy } from "../utils/fechas";
 import { limpiarPesos, TALLAS } from "../utils/lotes";
+import { PROCESOS } from "../utils/servicios";
 
 /** Aviso cuando Firebase rechaza la lectura o falla. */
 export const ERROR_CARGA = "No se pudieron cargar los datos. Revisa tu conexión y que tu cuenta tenga permiso.";
@@ -382,15 +383,6 @@ export function TallasInput({ valores, onChange }: { valores: any; onChange: (ta
     </View>
   );
 }
-
-export const PROCESOS = [
-  { key: "pulir", label: "Pulir", precio: "precioPulir" },
-  { key: "planchar", label: "Planchar", precio: "precioPlanchar" },
-  { key: "etiquetar", label: "Etiquetar", precio: "precioEtiquetar" },
-  { key: "placa", label: "Colocar placa", precio: "precioPlaca" },
-  { key: "doblar", label: "Doblar", precio: "precioDoblar" },
-  { key: "empacar", label: "Empacar", precio: "precioEmpacar" },
-];
 
 /** Interruptores de procesos con su precio. */
 export function ProcesosInput({ valores, onChange }: { valores: any; onChange: (campo: string, valor: any) => void }) {

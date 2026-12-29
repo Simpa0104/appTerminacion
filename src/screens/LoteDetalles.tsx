@@ -13,6 +13,8 @@ import { onSnapshot } from "firebase/firestore";
 import { documento } from "../firebase/colecciones";
 import { Lote } from "../types/lote";
 import { precioUnitarioDe, sumarTallas, TALLAS } from "../utils/lotes";
+import { servicioDe } from "../utils/servicios";
+import { ProcesosPorTipo } from "../components/servicios";
 import { compartirFactura, imprimirFactura } from "../services/pdfShiftService";
 
 export default function LoteDetalles() {
@@ -101,11 +103,19 @@ export default function LoteDetalles() {
       <View style={styles.columns}>
         <View style={styles.columnMain}>
           <View style={[styles.card, styles.grid]}>
+            {info("Servicio", servicioDe(lote))}
             {info("Tipo de prenda", lote.tipoPrenda || "Sin tipo")}
             {info("Ref. prenda", lote.referenciaPrenda || "Sin ref.")}
             {info("Entrada", lote.fechaEntrada || "Sin fecha")}
             {info("Salida", lote.fechaSalida || "Sin fecha")}
           </View>
+
+          {lote.procesosPrenda?.length ? (
+            <View style={[styles.card, { gap: 12 }]}>
+              <Text style={styles.sectionTitle}>Procesos de la prenda</Text>
+              <ProcesosPorTipo procesos={lote.procesosPrenda} />
+            </View>
+          ) : null}
 
           {colores.length > 0 ? (
             <View style={[styles.card, { gap: 16 }]}>

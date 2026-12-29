@@ -5,6 +5,7 @@ import { Lote } from "../types/lote";
 import useStyles from "../styles/useStyles";
 import { colors } from "../styles/theme";
 import { entregasDe, num, pagosDe, porCobrar } from "../utils/lotes";
+import { servicioDe } from "../utils/servicios";
 import { Acciones, DataList, EstadoMenu, pesos } from "./ui";
 
 type Props = {
@@ -37,7 +38,7 @@ export default function LotesList({ lotes, onVer, onEditar, onEliminar, onEstado
         { title: "Ref. lote", flex: 1.2, render: (l) => <Text style={styles.strong}>{l.referenciaLote || "Sin ref."}</Text> },
         { title: "Cliente", flex: 1.7, render: (l) => l.cliente || "Sin cliente" },
         { title: "Salida", flex: 1.1, render: (l) => l.fechaSalida || "Sin fecha" },
-        { title: "Prenda", flex: 1, render: (l) => l.tipoPrenda || "Sin tipo" },
+        { title: "Prenda", flex: 1, render: (l) => <View><Text style={styles.body}>{l.tipoPrenda || "Sin tipo"}</Text><Text style={styles.muted}>{servicioDe(l)}</Text></View> },
         {
           title: "Cantidad",
           flex: 1.1,
@@ -64,7 +65,7 @@ export default function LotesList({ lotes, onVer, onEditar, onEliminar, onEstado
           </View>
           <View style={{ gap: 2 }}>
             <Text style={styles.body} numberOfLines={1}>{l.cliente || "Sin cliente"}</Text>
-            <Text style={styles.muted}>{l.tipoPrenda || "Sin tipo"} · {l.totalPrendas || 0} prendas</Text>
+            <Text style={styles.muted}>{servicioDe(l)} · {l.tipoPrenda || "Sin tipo"} · {l.totalPrendas || 0} prendas</Text>
             <Text style={styles.muted}>Salida: {l.fechaSalida || "sin fecha"}</Text>
             {entrega(l) ? <Text style={styles.muted}>{entrega(l)}</Text> : null}
           </View>

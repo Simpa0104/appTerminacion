@@ -1,3 +1,5 @@
+import type { ProcesoPrenda } from "../utils/servicios";
+
 export interface CantidadColor {
   nombreColor: string;
   xs: string;
@@ -27,6 +29,10 @@ export interface Pago {
 export interface Lote {
   id: string;
   estado?: string;
+  /** Sin valor en los lotes antiguos, que son de terminación. */
+  servicio?: string;
+  /** Copia de los procesos de la prenda. Es informativa: no suma al total. */
+  procesosPrenda?: ProcesoPrenda[];
   fechaEntrada?: string;
   fechaSalida?: string;
   fechaCompletado?: string;

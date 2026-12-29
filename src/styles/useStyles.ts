@@ -143,6 +143,14 @@ const crearEstilos = (device: Device) => {
       paddingHorizontal: 9,
       paddingVertical: 3,
     },
+    chipConfeccion: { color: "#7D560F", backgroundColor: "#FBEFD5" },
+    selector: { flexDirection: "row", padding: 4, gap: 4, borderRadius: 12, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card },
+    selectorItem: { flex: 1, minWidth: 0, minHeight: 40, alignItems: "center", justifyContent: "center", borderRadius: 9 },
+    selectorActivo: { backgroundColor: colors.primarySoft },
+    selectorTexto: { fontSize: 14, fontWeight: "600", color: colors.textMuted },
+    opcion: { minHeight: 40, justifyContent: "center", paddingHorizontal: 14, borderRadius: 20, borderWidth: 1, borderColor: colors.borderStrong, backgroundColor: colors.card },
+    opcionActiva: { borderColor: colors.primary, backgroundColor: colors.primary },
+    opcionActivaTexto: { color: "#FFFFFF", fontWeight: "600" },
 
     // Ventanas de formulario
     overlay: {

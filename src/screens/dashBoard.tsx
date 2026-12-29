@@ -12,6 +12,8 @@ import useStyles from "../styles/useStyles";
 import { ConfirmarEliminar, EmptyState, ERROR_CARGA, FormDialog, SearchBar, Stats } from "../components/ui";
 import LotesList from "../components/lotesList";
 import Layout from "../components/layout";
+import { ServicioFiltro } from "../components/servicios";
+import { esDelServicio, FiltroServicio } from "../utils/servicios";
 import { useNavigation } from "@react-navigation/native";
 import { Lote } from "../types/lote";
 import { crearAvisoCompletado } from "../services/whatsappService";
@@ -21,7 +23,8 @@ import { textoEliminarLote } from "../utils/lotes";
 export default function Dashboard() {
   const styles = useStyles();
   const [visibleForm, setVisibleForm] = useState<null | "lotes" | "prendas" | "clientes">(null);
-  const [lotes, setLotes] = useState<Lote[]>([]);
+  const [todos, setLotes] = useState<Lote[]>([]);
+  const [servicio, setServicio] = useState<FiltroServicio>("Todos");
   const [loading, setLoading] = useState(true);
   const [errorCarga, setErrorCarga] = useState("");
   const [search, setSearch] = useState("");
@@ -104,6 +107,8 @@ export default function Dashboard() {
     }
   };
 
+  const lotes = todos.filter((l) => esDelServicio(l, servicio));
+  const servicioNuevo = servicio === "Todos" ? undefined : servicio;
   const term = search.trim().toLowerCase();
   const lotesFiltrados = lotes.filter((lote) => {
     if (!term) return true;
@@ -119,11 +124,11 @@ export default function Dashboard() {
   const forms: Record<string, { title: string; component: React.ReactNode }> = {
     lotes: {
       title: "Nuevo lote",
-      component: <RegistroLotes onSuccess={handleCloseForm} />
+      component: <RegistroLotes servicio={servicioNuevo} onSuccess={handleCloseForm} />
     },
     prendas: {
       title: "Nueva prenda",
-      component: <RegistroPrendas onSuccess={handleCloseForm} />
+      component: <RegistroPrendas servicio={servicioNuevo} onSuccess={handleCloseForm} />
     },
     clientes: {
       title: "Nuevo cliente",
@@ -147,6 +152,8 @@ export default function Dashboard() {
         </View>
         <SearchBar placeholder="Buscar cliente, referencia o tipo" value={search} onChangeText={setSearch} />
       </View>
+
+      <ServicioFiltro value={servicio} onChange={setServicio} />
 
       <Stats
         items={[
