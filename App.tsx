@@ -19,6 +19,8 @@ import HistorialPrendas from "./src/screens/historialPrendas";
 import HistorialLotes from "./src/screens/historialLotes";
 import ListaClientes from "./src/screens/listaClientes";
 import Resumen from "./src/screens/resumen";
+import Operarias from "./src/screens/operarias";
+import OperariaDetalles from "./src/screens/operariaDetalles";
 import { BarraProvider, useBarra } from "./src/components/barra";
 
 const Tab = createBottomTabNavigator();
@@ -56,7 +58,9 @@ function TabNavigator() {
         tabBarActiveTintColor: colors.primary,
         tabBarActiveBackgroundColor: desktop ? colors.primarySoft : "transparent",
         tabBarInactiveTintColor: colors.textMuted,
-        tabBarLabelStyle: { fontSize: desktop ? 15 : 12, fontWeight: "600" },
+        tabBarLabelStyle: { fontWeight: "600", ...(desktop ? { fontSize: 15 } : { fontSize: 11, maxWidth: "120%" }) },
+        // Seis secciones tienen que caber en un celular angosto.
+        tabBarItemStyle: desktop ? undefined : { paddingHorizontal: 0 },
         tabBarStyle: { backgroundColor: colors.card, borderColor: colors.border, ...(desktop ? { paddingTop: 24, minWidth: 220, width: 220 } : { height: 60 + bottom }), ...(oculta && { display: "none" }) },
       }}
     >
@@ -64,6 +68,7 @@ function TabNavigator() {
       <Tab.Screen name="Clientes" component={ListaClientes} options={{ title: "Clientes", tabBarIcon: icono("account-group-outline") }} />
       <Tab.Screen name="HistorialPrendas" component={HistorialPrendas} options={{ title: "Prendas", tabBarIcon: icono("tshirt-crew-outline") }} />
       <Tab.Screen name="HistorialLotes" component={HistorialLotes} options={{ title: "Historial", tabBarIcon: icono("clipboard-check-outline") }} />
+      <Tab.Screen name="Operarias" component={Operarias} options={{ title: "Operarias", tabBarIcon: icono("content-cut") }} />
       <Tab.Screen name="Resumen" component={Resumen} options={{ title: "Resumen", tabBarIcon: icono("chart-box-outline") }} />
     </Tab.Navigator>
   );
@@ -88,6 +93,7 @@ function Contenido() {
         <Stack.Navigator id={undefined} screenOptions={{ headerShown: false }}>
           <Stack.Screen name="MainTabs" component={TabNavigator} />
           <Stack.Screen name="LoteDetalles" component={LoteDetalles} />
+          <Stack.Screen name="OperariaDetalles" component={OperariaDetalles} />
         </Stack.Navigator>
       </NavigationContainer>
     </BarraProvider>

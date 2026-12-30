@@ -1,7 +1,7 @@
-// Cambios sobre un lote. Las entregas y los pagos se guardan dentro del mismo lote.
+// Cambios sobre un lote. Las entregas, los pagos y los insumos se guardan dentro del mismo lote.
 import { arrayRemove, arrayUnion, updateDoc } from "firebase/firestore";
 import { documento } from "../firebase/colecciones";
-import { Entrega, Lote, Pago } from "../types/lote";
+import { Entrega, Insumo, Lote, Pago } from "../types/lote";
 import { hoy } from "../utils/fechas";
 
 const ref = (id: string) => documento("lotes", id);
@@ -29,6 +29,12 @@ export const agregarPago = (loteId: string, pago: Omit<Pago, "id">) =>
 
 export const quitarPago = (loteId: string, pago: Pago) =>
   updateDoc(ref(loteId), { pagos: arrayRemove(pago) });
+
+export const agregarInsumo = (loteId: string, insumo: Omit<Insumo, "id">) =>
+  updateDoc(ref(loteId), { insumosComprados: arrayUnion({ id: nuevoId(), ...insumo }) });
+
+export const quitarInsumo = (loteId: string, insumo: Insumo) =>
+  updateDoc(ref(loteId), { insumosComprados: arrayRemove(insumo) });
 
 /** Empieza a llevar el saldo de un lote antiguo que quedó sin pagar. */
 export const empezarPagos = (loteId: string) => updateDoc(ref(loteId), { pagos: [] });

@@ -226,7 +226,7 @@ export function FormDialog({ visible, title, onClose, onSave, guardando, childre
           {onSave ? (
             <View style={styles.dialogFooter}>
               <Button mode="outlined" style={styles.dialogButton} onPress={onClose}>Cancelar</Button>
-              <Button mode="contained" style={styles.dialogButton} loading={guardando} disabled={guardando} onPress={onSave}>Guardar cambios</Button>
+              <Button mode="contained" style={styles.dialogButton} loading={guardando} disabled={guardando} onPress={onSave}>Guardar</Button>
             </View>
           ) : null}
         </View>

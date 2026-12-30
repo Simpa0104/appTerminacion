@@ -20,9 +20,15 @@ service cloud.firestore {
     match /clientes/{id} { allow read, write: if autorizado(); }
     match /prendas/{id} { allow read, write: if autorizado(); }
     match /lotes/{id} { allow read, write: if autorizado(); }
+    match /operarias/{id} { allow read, write: if autorizado(); }
+    match /trabajos/{id} { allow read, write: if autorizado(); }
+    match /pagosOperarias/{id} { allow read, write: if autorizado(); }
 
     match /prueba_clientes/{id} { allow read, write: if dePrueba(); }
     match /prueba_prendas/{id} { allow read, write: if dePrueba(); }
     match /prueba_lotes/{id} { allow read, write: if dePrueba(); }
+    match /prueba_operarias/{id} { allow read, write: if dePrueba(); }
+    match /prueba_trabajos/{id} { allow read, write: if dePrueba(); }
+    match /prueba_pagosOperarias/{id} { allow read, write: if dePrueba(); }
   }
 }

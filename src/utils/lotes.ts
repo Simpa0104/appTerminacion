@@ -18,6 +18,14 @@ export const leerPesos = (texto: string) => num(texto.replace(/\./g, "").replace
 
 export const escribirPesos = (valor: number) => (valor ? String(valor).replace(".", ",") : "");
 
+/** Cantidades con decimales, como 7,5 horas. Aquí el punto también es decimal. */
+export const limpiarCantidad = (texto: string) => {
+  const [entero, ...decimales] = texto.replace(/[^\d.,]/g, "").split(/[.,]/);
+  return decimales.length ? `${entero},${decimales.join("")}` : entero;
+};
+
+export const leerCantidad = (texto: string) => num(texto.replace(",", "."));
+
 export function entregasDe(lote: Lote) {
   const lista = lote.entregas || [];
   const buenas = lista.reduce((suma, e) => suma + num(e.buenas), 0);
@@ -81,4 +89,6 @@ export const fechaDeCierre = (lote: Lote) => lote.fechaCompletado || lote.fechaS
 
 export const textoEliminarLote = (lote: Lote | null) =>
   `¿Seguro que quieres eliminar el lote ${lote?.referenciaLote || ""}?` +
-  (lote?.pagos?.length || lote?.entregas?.length ? " También se borran sus entregas y pagos." : "");
+  (lote?.pagos?.length || lote?.entregas?.length || lote?.insumosComprados?.length
+    ? " También se borran sus entregas, pagos e insumos. Lo que se le debe a las operarias se conserva."
+    : "");

@@ -319,7 +319,7 @@ export default function RegistroLotes({ lote, servicio, onSuccess }: { lote?: Lo
           error={enviado && errors.descuento}
         />
         <Field
-          label="Insumos (opcional)"
+          label="Nota de insumos (opcional)"
           placeholder="Botones, hilos, etiquetas..."
           value={values.insumos}
           onChangeText={handleChange("insumos")}

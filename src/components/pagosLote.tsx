@@ -10,7 +10,7 @@ import { hoy } from "../utils/fechas";
 import { escribirPesos, leerPesos, limpiarPesos, num, pagosDe, sinRegistroDePagos } from "../utils/lotes";
 import { ConfirmarEliminar, Dato, DateField, Field, FormDialog, pesos, SelectField } from "./ui";
 
-const FORMAS = ["Efectivo", "Transferencia", "Nequi", "Daviplata", "Otro"];
+export const FORMAS = ["Efectivo", "Transferencia", "Nequi", "Daviplata", "Otro"];
 
 export default function PagosLote({ lote }: { lote: Lote }) {
   const styles = useStyles();

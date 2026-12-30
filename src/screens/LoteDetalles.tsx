@@ -9,6 +9,7 @@ import { Dato, EmptyState, EstadoPill, FormDialog, pesos } from "../components/u
 import EntregasLote from "../components/entregasLote";
 import { PlazoEntrega } from "../components/plazoEntrega";
 import PagosLote from "../components/pagosLote";
+import CostosLote from "../components/costosLote";
 import RegistroLotes from "./registroLotes";
 import { onSnapshot } from "firebase/firestore";
 import { documento } from "../firebase/colecciones";
@@ -208,12 +209,7 @@ export default function LoteDetalles() {
 
           <PagosLote lote={lote} />
 
-          {lote.insumos ? (
-            <View style={[styles.card, { gap: 8 }]}>
-              <Text style={styles.sectionTitle}>Insumos</Text>
-              <Text style={styles.body}>{lote.insumos}</Text>
-            </View>
-          ) : null}
+          <CostosLote lote={lote} />
         </View>
       </View>
 

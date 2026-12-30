@@ -1,22 +1,38 @@
 // src/hooks/useFetchCollection.ts
 import { useEffect, useState } from "react";
-import { onSnapshot, query } from "firebase/firestore";
-import { coleccion } from "../firebase/colecciones";
+import { onSnapshot, query, where } from "firebase/firestore";
+import { Coleccion, coleccion } from "../firebase/colecciones";
 
 interface FirebaseDoc {
   id: string;
   [key: string]: any;
 }
 
-export default function useFetchCollection(collectionName: "clientes" | "prendas" | "lotes") {
+/** `contiene` busca dentro de una lista; `igual`, un valor exacto. Sin `valor` no se lee nada. */
+interface Filtro {
+  campo: string;
+  tipo: "igual" | "contiene";
+  valor: string | undefined;
+}
+
+export default function useFetchCollection(collectionName: Coleccion, filtro?: Filtro) {
   const [data, setData] = useState<FirebaseDoc[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const { campo, tipo, valor } = filtro ?? {};
 
   useEffect(() => {
-    if (!collectionName) return;
+    if (campo) setData([]);
+    setError(null);
+    if (campo && !valor) {
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
 
-    const q = query(coleccion(collectionName));
+    const q = campo
+      ? query(coleccion(collectionName), where(campo, tipo === "contiene" ? "array-contains" : "==", valor))
+      : query(coleccion(collectionName));
 
     const unsubscribe = onSnapshot(
       q,
@@ -37,7 +53,7 @@ export default function useFetchCollection(collectionName: "clientes" | "prendas
 
     // Limpieza al desmontar el componente
     return () => unsubscribe();
-  }, [collectionName]);
+  }, [collectionName, campo, tipo, valor]);
 
   return { data, loading, error };
 }
