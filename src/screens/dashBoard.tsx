@@ -13,6 +13,7 @@ import { ConfirmarEliminar, EmptyState, ERROR_CARGA, FormDialog, SearchBar, Stat
 import LotesList from "../components/lotesList";
 import EntregasPendientes from "../components/plazoEntrega";
 import Layout from "../components/layout";
+import { objetivos } from "../components/guia";
 import { ServicioFiltro } from "../components/servicios";
 import { esDelServicio, FiltroServicio } from "../utils/servicios";
 import { useNavigation } from "@react-navigation/native";
@@ -143,13 +144,13 @@ export default function Dashboard() {
     <Layout title="Lotes" subtitle="Mary Terminación">
       <View style={styles.toolbar}>
         <View style={styles.actions}>
-          <Button mode="contained" icon="plus" style={styles.actionMain} onPress={() => setVisibleForm("lotes")}>
+          <Button ref={objetivos.lote} mode="contained" icon="plus" style={styles.actionMain} onPress={() => setVisibleForm("lotes")}>
             Nuevo lote
           </Button>
-          <Button mode="outlined" icon="tshirt-crew-outline" style={styles.actionSecondary} onPress={() => setVisibleForm("prendas")}>
+          <Button ref={objetivos.prenda} mode="outlined" icon="tshirt-crew-outline" style={styles.actionSecondary} onPress={() => setVisibleForm("prendas")}>
             Prenda
           </Button>
-          <Button mode="outlined" icon="account-plus-outline" style={styles.actionSecondary} onPress={() => setVisibleForm("clientes")}>
+          <Button ref={objetivos.cliente} mode="outlined" icon="account-plus-outline" style={styles.actionSecondary} onPress={() => setVisibleForm("clientes")}>
             Cliente
           </Button>
         </View>
