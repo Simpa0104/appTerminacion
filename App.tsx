@@ -3,7 +3,8 @@ import { ActivityIndicator, View } from "react-native";
 import { onAuthStateChanged, User } from "firebase/auth";
 import { NavigationContainer } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
-import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
+import { BottomTabBarButtonProps, createBottomTabNavigator } from "@react-navigation/bottom-tabs";
+import { PlatformPressable } from "@react-navigation/elements";
 import { Provider as PaperProvider, DefaultTheme } from "react-native-paper";
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
@@ -22,6 +23,7 @@ import Resumen from "./src/screens/resumen";
 import Operarias from "./src/screens/operarias";
 import OperariaDetalles from "./src/screens/operariaDetalles";
 import { BarraProvider, useBarra } from "./src/components/barra";
+import { GuiaProvider, objetivos, useGuia } from "./src/components/guia";
 
 const Tab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
@@ -45,10 +47,18 @@ const paperTheme = {
 const icono = (name: React.ComponentProps<typeof MaterialCommunityIcons>["name"]) =>
   ({ color, size }: { color: string; size: number }) => <MaterialCommunityIcons name={name} color={color} size={size} />;
 
+/** Deja que la guía de bienvenida señale este botón de la barra. */
+const botonGuia = (objetivo: React.RefObject<View | null>) =>
+  (props: BottomTabBarButtonProps) => <PlatformPressable {...props} ref={objetivo as React.Ref<any>} />;
+const botonOperarias = botonGuia(objetivos.operarias);
+const botonResumen = botonGuia(objetivos.resumen);
+
 function TabNavigator() {
   const desktop = useDevice() === "desktop";
   const { bottom } = useSafeAreaInsets();
-  const { oculta } = useBarra();
+  const { activa } = useGuia();
+  // La guía señala secciones de la barra, así que la muestra mientras está abierta.
+  const oculta = useBarra().oculta && !activa;
   return (
     <Tab.Navigator
       id={undefined}
@@ -68,8 +78,8 @@ function TabNavigator() {
       <Tab.Screen name="Clientes" component={ListaClientes} options={{ title: "Clientes", tabBarIcon: icono("account-group-outline") }} />
       <Tab.Screen name="HistorialPrendas" component={HistorialPrendas} options={{ title: "Prendas", tabBarIcon: icono("tshirt-crew-outline") }} />
       <Tab.Screen name="HistorialLotes" component={HistorialLotes} options={{ title: "Historial", tabBarIcon: icono("clipboard-check-outline") }} />
-      <Tab.Screen name="Operarias" component={Operarias} options={{ title: "Operarias", tabBarIcon: icono("content-cut") }} />
-      <Tab.Screen name="Resumen" component={Resumen} options={{ title: "Resumen", tabBarIcon: icono("chart-box-outline") }} />
+      <Tab.Screen name="Operarias" component={Operarias} options={{ title: "Operarias", tabBarIcon: icono("content-cut"), tabBarButton: botonOperarias }} />
+      <Tab.Screen name="Resumen" component={Resumen} options={{ title: "Resumen", tabBarIcon: icono("chart-box-outline"), tabBarButton: botonResumen }} />
     </Tab.Navigator>
   );
 }
@@ -89,13 +99,15 @@ function Contenido() {
   if (!usuario) return <Login />;
   return (
     <BarraProvider>
-      <NavigationContainer>
-        <Stack.Navigator id={undefined} screenOptions={{ headerShown: false }}>
-          <Stack.Screen name="MainTabs" component={TabNavigator} />
-          <Stack.Screen name="LoteDetalles" component={LoteDetalles} />
-          <Stack.Screen name="OperariaDetalles" component={OperariaDetalles} />
-        </Stack.Navigator>
-      </NavigationContainer>
+      <GuiaProvider>
+        <NavigationContainer>
+          <Stack.Navigator id={undefined} screenOptions={{ headerShown: false }}>
+            <Stack.Screen name="MainTabs" component={TabNavigator} />
+            <Stack.Screen name="LoteDetalles" component={LoteDetalles} />
+            <Stack.Screen name="OperariaDetalles" component={OperariaDetalles} />
+          </Stack.Navigator>
+        </NavigationContainer>
+      </GuiaProvider>
     </BarraProvider>
   );
 }
