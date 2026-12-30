@@ -11,6 +11,7 @@ import { colors } from "../styles/theme";
 import useStyles from "../styles/useStyles";
 import { ConfirmarEliminar, EmptyState, ERROR_CARGA, FormDialog, SearchBar, Stats } from "../components/ui";
 import LotesList from "../components/lotesList";
+import EntregasPendientes from "../components/plazoEntrega";
 import Layout from "../components/layout";
 import { ServicioFiltro } from "../components/servicios";
 import { esDelServicio, FiltroServicio } from "../utils/servicios";
@@ -83,6 +84,8 @@ export default function Dashboard() {
       alert("No se pudo abrir WhatsApp.");
     }
   };
+
+  const verLote = (lote: Lote) => (navigation as any).navigate("LoteDetalles", { lote });
 
   const handleCloseForm = () => {
     setVisibleForm(null);
@@ -163,6 +166,8 @@ export default function Dashboard() {
         ]}
       />
 
+      <EntregasPendientes lotes={lotes} onVer={verLote} />
+
       <Text style={styles.sectionTitle}>Lotes activos</Text>
       {loading ? (
         <EmptyState loading text="Cargando lotes..." />
@@ -179,7 +184,7 @@ export default function Dashboard() {
       ) : (
         <LotesList
           lotes={lotesFiltrados}
-          onVer={(lote) => (navigation as any).navigate("LoteDetalles", { lote })}
+          onVer={verLote}
           onEditar={setLoteEditando}
           onEliminar={confirmarEliminacion}
           onEstado={actualizarEstado}

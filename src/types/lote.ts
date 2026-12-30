@@ -35,6 +35,8 @@ export interface Lote {
   procesosPrenda?: ProcesoPrenda[];
   fechaEntrada?: string;
   fechaSalida?: string;
+  /** Día acordado con el cliente. Vacía o sin valor si no se ha puesto. */
+  fechaPrometida?: string;
   fechaCompletado?: string;
   referenciaLote?: string;
   cliente?: string;
