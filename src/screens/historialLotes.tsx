@@ -121,6 +121,7 @@ export default function HistorialLotes() {
             ) : (
                 <LotesList
                     lotes={lotesFiltrados}
+                    enHistorial
                     onVer={(lote) => (navigation as any).navigate("LoteDetalles", { lote })}
                     onEditar={setLoteEditando}
                     onEliminar={confirmarEliminacion}

@@ -263,20 +263,21 @@ export function Field({ label, error, half, multiline, ...input }: TextInputProp
   );
 }
 
-export function DateField({ label, value, onChange, half }: { label: string; value: string; onChange: (fecha: string) => void; half?: boolean }) {
+/** Con `opcional` se puede dejar vacía o borrar. */
+export function DateField({ label, value, onChange, half, opcional, error }: { label: string; value: string; onChange: (fecha: string) => void; half?: boolean; opcional?: boolean; error?: ErrorProp }) {
   const styles = useStyles();
   const [visible, setVisible] = useState(false);
 
   // El calendario nativo no existe en web, así que allí se usa el del navegador.
   if (Platform.OS === "web") {
     return (
-      <FieldBox label={label} half={half}>
-        <View style={styles.input}>
+      <FieldBox label={label} half={half} error={error}>
+        <View style={[styles.input, error ? styles.inputError : null]}>
           {React.createElement("input", {
             type: "date",
             value,
             "aria-label": label,
-            onChange: (e: any) => e.target.value && onChange(e.target.value),
+            onChange: (e: any) => (e.target.value || opcional) && onChange(e.target.value),
             style: { flex: 1, minWidth: 0, border: 0, outline: "none", background: "transparent", fontFamily: "system-ui, sans-serif", fontSize: 16, color: colors.text },
           })}
         </View>
@@ -285,11 +286,14 @@ export function DateField({ label, value, onChange, half }: { label: string; val
   }
 
   return (
-    <FieldBox label={label} half={half}>
-      <TouchableOpacity style={styles.input} onPress={() => setVisible(true)} accessibilityRole="button" accessibilityLabel={`${label}: ${value}`}>
-        <Text style={styles.body}>{value}</Text>
+    <FieldBox label={label} half={half} error={error}>
+      <TouchableOpacity style={[styles.input, error ? styles.inputError : null]} onPress={() => setVisible(true)} accessibilityRole="button" accessibilityLabel={`${label}: ${value || "sin fecha"}`}>
+        <Text style={value ? styles.body : styles.muted}>{value || "Elegir fecha"}</Text>
         <Icon source="calendar-month-outline" size={22} color={colors.primary} />
       </TouchableOpacity>
+      {opcional && value ? (
+        <Button compact style={{ alignSelf: "flex-start" }} onPress={() => onChange("")}>Quitar fecha</Button>
+      ) : null}
       {visible ? (
         <DateTimePicker
           value={new Date(`${esFecha(value) ? value : hoy()}T12:00:00`)}

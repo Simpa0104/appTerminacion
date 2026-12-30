@@ -1,5 +1,6 @@
 // Cuentas de un lote: prendas, entregas y pagos.
 import { Lote } from "../types/lote";
+import { diasHasta, esFecha } from "./fechas";
 
 export const TALLAS = ["xs", "s", "m", "l", "xl"] as const;
 
@@ -43,6 +44,37 @@ export function precioUnitarioDe(lote: Lote) {
   if (lote.precioUnitario != null) return num(lote.precioUnitario);
   const prendas = num(lote.totalPrendas);
   return prendas ? num(lote.totalLote) / prendas : 0;
+}
+
+/** Desde cuántos días antes un lote aparece como próximo a entregar. */
+export const DIAS_PROXIMOS = 7;
+
+/** Días que faltan para la entrega, negativo si va atrasado. Null si no tiene fecha o ya se entregó todo. */
+export function diasParaEntrega(lote: Lote) {
+  const { entregadas, faltan } = entregasDe(lote);
+  if (lote.estado === "Completado" || !esFecha(lote.fechaPrometida) || (entregadas > 0 && faltan === 0)) return null;
+  return diasHasta(lote.fechaPrometida!);
+}
+
+export const textoPlazo = (dias: number) => {
+  if (dias === 0) return "Entrega hoy";
+  if (dias === 1) return "Entrega mañana";
+  if (dias > 0) return `Faltan ${dias} días`;
+  return dias === -1 ? "Atrasado 1 día" : `Atrasado ${-dias} días`;
+};
+
+/** Lotes atrasados y próximos a entregar, primero el más urgente. */
+export function entregasPendientes(lotes: Lote[]) {
+  const conPlazo = lotes
+    .flatMap((lote) => {
+      const dias = diasParaEntrega(lote);
+      return dias === null ? [] : [{ lote, dias }];
+    })
+    .sort((a, b) => a.dias - b.dias);
+  return {
+    atrasados: conPlazo.filter((p) => p.dias < 0),
+    proximos: conPlazo.filter((p) => p.dias >= 0 && p.dias <= DIAS_PROXIMOS),
+  };
 }
 
 export const fechaDeCierre = (lote: Lote) => lote.fechaCompletado || lote.fechaSalida || "";

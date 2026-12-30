@@ -6,6 +6,9 @@ export const hoy = () => aTexto(new Date());
 
 export const esFecha = (texto?: string) => /^\d{4}-\d{2}-\d{2}$/.test(texto || "");
 
+/** Días de hoy a esa fecha. Negativo si ya pasó. */
+export const diasHasta = (fecha: string) => Math.round((Date.parse(fecha) - Date.parse(hoy())) / 86400000);
+
 const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
 
 /** "2026-12" a "Diciembre 2026". */

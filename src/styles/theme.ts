@@ -21,4 +21,11 @@ export const estadoColors: Record<string, { bg: string; text: string }> = {
   Completado: { bg: "#DFEFE3", text: "#2C6540" },
 };
 
+/** Colores del aviso de entrega. */
+export const plazoColors = {
+  atrasado: { bg: "#F8E1DC", text: "#96301F" },
+  proximo: { bg: "#FBEFD5", text: "#7D560F" },
+  conTiempo: { bg: "#E4EDE8", text: "#456B5C" },
+};
+
 export const breakpoints = { tablet: 700, desktop: 1024, table: 1200 };

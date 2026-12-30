@@ -35,6 +35,7 @@ const valoresIniciales = (lote?: Lote, servicio?: Servicio) => ({
   servicio: lote ? servicioDe(lote) : servicio || ("Terminación" as Servicio),
   fechaEntrada: lote ? texto(lote.fechaEntrada) : hoy(),
   fechaSalida: lote ? texto(lote.fechaSalida) : hoy(),
+  fechaPrometida: texto(lote?.fechaPrometida),
   cliente: texto(lote?.cliente),
   tipoPrenda: texto(lote?.tipoPrenda),
   referenciaLote: texto(lote?.referenciaLote),
@@ -93,6 +94,7 @@ export default function RegistroLotes({ lote, servicio, onSuccess }: { lote?: Lo
       const errores: Record<string, string> = {};
       if (!totalPrendas) errores.cantidadesPorColor = "Escribe cuántas prendas trae el lote";
       else if (totalPrendas < entregadas) errores.cantidadesPorColor = `Ya se entregaron ${entregadas} prendas de este lote`;
+      if (v.fechaPrometida && v.fechaPrometida < v.fechaEntrada) errores.fechaPrometida = "La entrega no puede ser antes de la entrada";
       if (v.servicio === "Ambos") {
         if (!leerPesos(v.precioConfeccion)) errores.precioConfeccion = "Escribe el precio de la confección";
         if (!leerPesos(v.precioTerminacion)) errores.precioTerminacion = "Escribe el precio de la terminación";
@@ -165,6 +167,13 @@ export default function RegistroLotes({ lote, servicio, onSuccess }: { lote?: Lo
       <View style={styles.fields}>
         <DateField half label="Fecha de entrada" value={values.fechaEntrada} onChange={(f) => setFieldValue("fechaEntrada", f)} />
         <DateField half label="Fecha de salida" value={values.fechaSalida} onChange={(f) => setFieldValue("fechaSalida", f)} />
+        <DateField
+          opcional
+          label="Entrega prometida al cliente (opcional)"
+          value={values.fechaPrometida}
+          onChange={(f) => setFieldValue("fechaPrometida", f)}
+          error={errors.fechaPrometida}
+        />
         <SelectField
           half
           label="Cliente"

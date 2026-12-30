@@ -7,6 +7,7 @@ import useStyles from "../styles/useStyles";
 import Layout from "../components/layout";
 import { Dato, EmptyState, EstadoPill, FormDialog, pesos } from "../components/ui";
 import EntregasLote from "../components/entregasLote";
+import { PlazoEntrega } from "../components/plazoEntrega";
 import PagosLote from "../components/pagosLote";
 import RegistroLotes from "./registroLotes";
 import { onSnapshot } from "firebase/firestore";
@@ -108,6 +109,11 @@ export default function LoteDetalles() {
             {info("Ref. prenda", lote.referenciaPrenda || "Sin ref.")}
             {info("Entrada", lote.fechaEntrada || "Sin fecha")}
             {info("Salida", lote.fechaSalida || "Sin fecha")}
+            <View style={styles.info}>
+              <Text style={styles.muted}>Entrega prometida</Text>
+              <Text style={styles.strong}>{lote.fechaPrometida || "Sin fecha"}</Text>
+              <PlazoEntrega lote={lote} />
+            </View>
           </View>
 
           {lote.procesosPrenda?.length ? (
