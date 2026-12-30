@@ -4,7 +4,7 @@ import { collection, doc } from "firebase/firestore";
 import { auth } from "./auth";
 import { db } from "./firebaseConfig";
 
-type Coleccion = "clientes" | "prendas" | "lotes";
+export type Coleccion = "clientes" | "prendas" | "lotes" | "operarias" | "trabajos" | "pagosOperarias";
 
 /** El mismo UID está en `firestore.rules`. */
 const CUENTA_DE_PRUEBA = "WvOvXZFKkYO6el3D3wUimPIWCAZ2";

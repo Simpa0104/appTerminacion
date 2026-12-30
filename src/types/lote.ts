@@ -26,6 +26,16 @@ export interface Pago {
   nota: string;
 }
 
+/** Insumo que compró el negocio para el lote. */
+export interface Insumo {
+  id: string;
+  fecha: string;
+  nombre: string;
+  cantidad: number;
+  valorUnitario: number;
+  valor: number;
+}
+
 export interface Lote {
   id: string;
   estado?: string;
@@ -57,7 +67,9 @@ export interface Lote {
   m?: string | number;
   l?: string | number;
   xl?: string | number;
+  /** Nota libre, sin valor. */
   insumos?: string;
+  insumosComprados?: Insumo[];
   entregas?: Entrega[];
   pagos?: Pago[];
 }

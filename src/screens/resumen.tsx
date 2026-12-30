@@ -9,6 +9,9 @@ import { ServicioFiltro } from "../components/servicios";
 import { esDelServicio, FiltroServicio } from "../utils/servicios";
 import useStyles from "../styles/useStyles";
 import { Lote } from "../types/lote";
+import { PagoOperaria, Trabajo } from "../types/operaria";
+import { costosDe, cuentaDe } from "../utils/operarias";
+import { colors } from "../styles/theme";
 import { hoy, moverMes, nombreMes } from "../utils/fechas";
 import { entregasDe, fechaDeCierre, num, pagosDe, porCobrar, sinRegistroDePagos } from "../utils/lotes";
 
@@ -26,6 +29,52 @@ function cuentas(lotes: Lote[], mes: string) {
     ),
     debe: sumar(porCobrar, lotes),
   };
+}
+
+/** Lo que quedó de los lotes terminados en el mes, después de insumos y operarias. */
+function Ganancia({ lotes, mes, todos }: { lotes: Lote[]; mes: string; todos: boolean }) {
+  const styles = useStyles();
+  const trabajosTodos = useFetchCollection("trabajos");
+  const pagosTodos = useFetchCollection("pagosOperarias");
+  const trabajos = trabajosTodos.data as unknown as Trabajo[];
+  const pagos = pagosTodos.data as unknown as PagoOperaria[];
+
+  if (trabajosTodos.error || pagosTodos.error) {
+    return <EmptyState text="No se pudo calcular la ganancia. Revisa tu conexión y que tu cuenta tenga permiso." />;
+  }
+  if (trabajosTodos.loading || pagosTodos.loading) return <EmptyState loading text="Calculando la ganancia..." />;
+
+  const cerrados = lotes.filter((l) => l.estado === "Completado" && fechaDeCierre(l).startsWith(mes));
+  const costos = cerrados.map((l) => costosDe(l, trabajos));
+  const sumar = (campo: "insumos" | "operarias" | "ganancia") => costos.reduce((suma, c) => suma + c[campo], 0);
+  const ganancia = sumar("ganancia");
+  const sinCostos = costos.filter((c) => !c.total).length;
+  const sinLote = trabajos.filter((t) => !t.loteIds.length && t.fecha.startsWith(mes)).reduce((suma, t) => suma + num(t.valor), 0);
+  const porPagar = [...new Set([...trabajos, ...pagos].map((x) => x.operariaId))].reduce(
+    (suma, id) => suma + Math.max(0, cuentaDe(id, trabajos, pagos).saldo),
+    0
+  );
+
+  return (
+    <View style={[styles.card, { gap: 12 }]}>
+      <Text style={styles.sectionTitle}>Ganancia real de los lotes terminados</Text>
+      <Dato label="Facturado">{pesos(cerrados.reduce((suma, l) => suma + num(l.totalLote), 0))}</Dato>
+      <Dato label="Insumos">{`-${pesos(sumar("insumos"))}`}</Dato>
+      <Dato label="Operarias">{`-${pesos(sumar("operarias"))}`}</Dato>
+      <View style={styles.divider} />
+      <View style={styles.rowBetween}>
+        <Text style={[styles.strong, styles.flex]}>{ganancia < 0 ? "Pérdida" : "Queda para el negocio"}</Text>
+        <Text style={[styles.moneyBig, ganancia < 0 && { color: colors.error }]}>{pesos(Math.abs(ganancia))}</Text>
+      </View>
+      {sinCostos ? (
+        <Text style={styles.muted}>
+          {sinCostos === 1 ? "1 lote no tiene" : `${sinCostos} lotes no tienen`} costos anotados, así que la ganancia puede ser menor.
+        </Text>
+      ) : null}
+      {todos && sinLote ? <Text style={styles.muted}>Hay {pesos(sinLote)} en trabajos de este mes sin lote, que no se descuentan aquí.</Text> : null}
+      {todos ? <Dato label="Por pagar a operarias hoy">{pesos(porPagar)}</Dato> : null}
+    </View>
+  );
 }
 
 export default function Resumen() {
@@ -78,6 +127,8 @@ export default function Resumen() {
 
       <Stats items={cifrasPlata} />
       <Stats items={cifrasLotes} />
+
+      <Ganancia lotes={lotes} mes={mes} todos={servicio === "Todos"} />
 
       <View style={[styles.summary, styles.rowBetween]}>
         <View style={styles.flex}>

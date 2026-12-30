@@ -6,7 +6,7 @@ import useStyles from "../styles/useStyles";
 import { colors } from "../styles/theme";
 import { FiltroServicio, mismoProceso, ProcesoPrenda, Servicio, SERVICIOS, TipoProceso } from "../utils/servicios";
 
-function Selector<T extends string>({ opciones, value, onChange }: { opciones: readonly T[]; value: T; onChange: (v: T) => void }) {
+export function Selector<T extends string>({ opciones, value, onChange }: { opciones: readonly T[]; value: T; onChange: (v: T) => void }) {
   const styles = useStyles();
   return (
     <View style={styles.selector} accessibilityRole="radiogroup">
